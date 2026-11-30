@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { listLocations } from '../../api/locationsApi'
 import '../../layouts/AuthLayout.css'
+import logoWide from '../../assets/brand/logo-wide.png'
 
 const ROLE_TABS = [
   { value: 'SURFER', label: 'Surfer / Tourist' },
@@ -136,7 +137,7 @@ function RegisterPage() {
       <div className="auth-container">
         <div className="auth-card">
           <Link to="/" className="auth-logo">
-            <span className="auth-logo-text">AquaVenture</span>
+            <img src={logoWide} alt="AquaVenture" style={{ height: 44 }} />
             <div className="auth-tagline">Surf Smart, Surf Safe</div>
           </Link>
 

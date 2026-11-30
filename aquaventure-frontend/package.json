@@ -7,13 +7,19 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "seed": "cd ../Aquaventure-backend && ./mvnw -q spring-boot:run -Dspring-boot.run.profiles=seed",
+    "seed:reset": "cd ../Aquaventure-backend && ./mvnw -q spring-boot:run -Dspring-boot.run.profiles=seed -Dspring-boot.run.arguments=--seed.reset=true"
   },
   "dependencies": {
     "axios": "^1.15.2",
+    "leaflet": "^1.9.4",
+    "lucide-react": "^1.81.0",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
-    "react-router-dom": "^7.18.2"
+    "react-leaflet": "^5.0.0",
+    "react-router-dom": "^7.18.2",
+    "recharts": "^3.11.1"
   },
   "devDependencies": {
     "@babel/core": "^7.29.0",

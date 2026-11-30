@@ -46,6 +46,16 @@ export function AuthProvider({ children }) {
     })
   }
 
+  /** Merge changes (name, picture, ...) into the stored user after a profile update. */
+  const updateUser = (changes) => {
+    setUser((prev) => {
+      if (!prev) return prev
+      const next = { ...prev, ...changes }
+      localStorage.setItem('authUser', JSON.stringify(next))
+      return next
+    })
+  }
+
   const logout = () => {
     localStorage.removeItem('authToken')
     localStorage.removeItem('authUser')
@@ -53,7 +63,7 @@ export function AuthProvider({ children }) {
   }
 
   const value = useMemo(
-    () => ({ user, login, registerSurfer, registerSchool, setSchoolStatus, logout }),
+    () => ({ user, login, registerSurfer, registerSchool, setSchoolStatus, updateUser, logout }),
     [user]
   )
 

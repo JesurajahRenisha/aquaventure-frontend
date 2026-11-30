@@ -1,6 +1,6 @@
 .auth-body {
-  --primary: #0066cc;
-  background: #f3f7fa;
+  --primary: #1a73e8;
+  background: linear-gradient(rgba(11, 31, 58, 0.55), rgba(11, 31, 58, 0.55)), url('../assets/brand/hero-beach.jpg') center / cover fixed;
   min-height: 100vh;
   display: flex;
   align-items: center;
@@ -18,7 +18,7 @@
   background: #ffffff;
   border-radius: 16px;
   padding: 40px 32px;
-  box-shadow: 0 10px 30px rgba(10, 28, 48, 0.05);
+  box-shadow: 0 20px 50px rgba(10, 28, 48, 0.35);
   border: 1px solid #e4eaf0;
 }
 
