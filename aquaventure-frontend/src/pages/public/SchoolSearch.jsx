@@ -1,158 +1,97 @@
-import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { useAuth } from '../../context/AuthContext'
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Columns3, MapPin, Search, Star, X } from 'lucide-react'
+import { EmptyState, FilterBar, HeroBanner, Img, Pagination, SearchInput, Skeleton, ErrorState } from '../../components/ui'
+import PortalOrPublic from '../../components/PortalOrPublic'
+import { useSchoolsBase } from '../../hooks/useSchoolsBase'
+import useAsync from '../../hooks/useAsync'
+import useListQuery from '../../hooks/useListQuery'
 import { searchSchools } from '../../api/schoolsApi'
 import { listLocations } from '../../api/locationsApi'
-import '../../styles/shared.css'
-import './LandingPage.css'
+import { formatMoney, label } from '../../utils/format'
+import { LESSON_TYPE_OPTIONS, SKILL_OPTIONS } from '../../constants'
+import heroBeach from '../../assets/brand/hero-beach.jpg'
+
+const SORTS = [{ value: 'name_asc', label: 'Name A–Z' }, { value: 'name_desc', label: 'Name Z–A' }, { value: 'price_asc', label: 'Price: low to high' },
+  { value: 'price_desc', label: 'Price: high to low' }, { value: 'rating_desc', label: 'Top rated' }]
 
 function SchoolSearch() {
-  const { user } = useAuth()
   const navigate = useNavigate()
-  const [locations, setLocations] = useState([])
-  const [filters, setFilters] = useState({ locationId: '', skillLevel: '', lessonType: '', minPrice: '', maxPrice: '', sort: 'name' })
-  const [schools, setSchools] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [compareIds, setCompareIds] = useState([])
-
-  useEffect(() => {
-    listLocations().then(setLocations).catch(() => {})
-  }, [])
-
-  const load = () => {
-    setLoading(true)
-    const params = Object.fromEntries(Object.entries(filters).filter(([, v]) => v !== ''))
-    searchSchools(params)
-      .then((page) => setSchools(page.content ?? []))
-      .finally(() => setLoading(false))
-  }
-
-  useEffect(() => {
-    load()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  const handleFilterChange = (event) => {
-    const { name, value } = event.target
-    setFilters((current) => ({ ...current, [name]: value }))
-  }
-
-  const toggleCompare = (id) => {
-    setCompareIds((current) =>
-      current.includes(id) ? current.filter((x) => x !== id) : current.length < 5 ? [...current, id] : current
-    )
-  }
+  const base = useSchoolsBase()
+  const list = useListQuery(searchSchools, { size: 9, initialFilters: { sort: 'rating_desc' } })
+  const { data: locations } = useAsync(listLocations, [], { initial: [] })
+  const [compare, setCompare] = useState([])
+  const toggleCompare = (s) => setCompare((c) => c?.some((x) => x.id === s.id) ? c?.filter((x) => x.id !== s.id) : c?.length >= 3 ? c : [...c, s])
 
   return (
-    <div className="landing" style={{ paddingTop: 0 }}>
-      <nav className="landing-nav">
-        <Link to="/" className="landing-brand">
-          <span className="landing-brand-icon">🌊</span>
-          <div>
-            <div className="landing-brand-name">AquaVenture</div>
-            <div className="landing-brand-tag">Surf Schools</div>
-          </div>
-        </Link>
-        <div className="landing-nav-actions">
-          {user ? (
-            <Link to={user.role === 'SURFER' ? '/surfer' : user.role === 'SCHOOL_ADMIN' ? '/school' : '/admin'} className="btn-primary-link">
-              My Dashboard
-            </Link>
-          ) : (
-            <>
-              <Link to="/login" className="btn-outline">Login</Link>
-              <Link to="/register" className="btn-primary-link">Register</Link>
-            </>
-          )}
-        </div>
-      </nav>
-
-      <div style={{ maxWidth: 1100, margin: '32px auto', padding: '0 24px' }}>
-        <div className="card" style={{ marginBottom: 24 }}>
-          <h2 className="card-title">Find a Surf School</h2>
-          <div className="grid-4">
-            <div className="form-group">
-              <label className="form-label">Location</label>
-              <select name="locationId" className="form-select" value={filters.locationId} onChange={handleFilterChange}>
-                <option value="">Any</option>
-                {locations.map((l) => (
-                  <option key={l.id} value={l.id}>{l.name}</option>
-                ))}
-              </select>
-            </div>
-            <div className="form-group">
-              <label className="form-label">Skill Level</label>
-              <select name="skillLevel" className="form-select" value={filters.skillLevel} onChange={handleFilterChange}>
-                <option value="">Any</option>
-                <option value="BEGINNER">Beginner</option>
-                <option value="INTERMEDIATE">Intermediate</option>
-                <option value="ADVANCED">Advanced</option>
-              </select>
-            </div>
-            <div className="form-group">
-              <label className="form-label">Lesson Type</label>
-              <select name="lessonType" className="form-select" value={filters.lessonType} onChange={handleFilterChange}>
-                <option value="">Any</option>
-                <option value="GROUP">Group</option>
-                <option value="PRIVATE">Private</option>
-                <option value="SEMI_PRIVATE">Semi-Private</option>
-              </select>
-            </div>
-            <div className="form-group">
-              <label className="form-label">Sort By</label>
-              <select name="sort" className="form-select" value={filters.sort} onChange={handleFilterChange}>
-                <option value="name">Name</option>
-                <option value="price">Price</option>
-              </select>
-            </div>
-            <div className="form-group">
-              <label className="form-label">Min Price</label>
-              <input name="minPrice" type="number" className="form-input" value={filters.minPrice} onChange={handleFilterChange} />
-            </div>
-            <div className="form-group">
-              <label className="form-label">Max Price</label>
-              <input name="maxPrice" type="number" className="form-input" value={filters.maxPrice} onChange={handleFilterChange} />
-            </div>
-          </div>
-          <button type="button" className="btn btn-primary" onClick={load}>Search</button>
-          {compareIds.length >= 2 && (
-            <button
-              type="button"
-              className="btn btn-secondary"
-              style={{ marginLeft: 12 }}
-              onClick={() => navigate(`/schools/compare?ids=${compareIds.join(',')}`)}
-            >
-              Compare ({compareIds.length})
-            </button>
-          )}
-        </div>
-
-        {loading && <p>Loading...</p>}
-        {!loading && schools.length === 0 && <p className="empty-state">No schools match your filters.</p>}
-
-        <div className="grid-3">
-          {schools.map((school) => (
-            <div key={school.id} className="card">
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                <input type="checkbox" checked={compareIds.includes(school.id)} onChange={() => toggleCompare(school.id)} />
-                <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Compare</span>
-              </label>
-              <h3 style={{ fontFamily: 'var(--font-display)', marginBottom: 6 }}>{school.name}</h3>
-              <p style={{ color: 'var(--text-secondary)', fontSize: 13, marginBottom: 8 }}>
-                {(school.locationNames ?? []).join(', ') || 'Location TBD'}
-              </p>
-              <p style={{ fontSize: 13, marginBottom: 8 }}>{(school.lessonTypesOffered ?? []).join(', ')}</p>
-              <p style={{ fontWeight: 700, color: 'var(--primary-blue)', marginBottom: 12 }}>
-                {school.minPrice != null ? `${school.currency} ${school.minPrice} – ${school.maxPrice}` : 'Pricing TBD'}
-              </p>
-              <Link to={`/schools/${school.id}`} className="btn btn-primary" style={{ display: 'block', textAlign: 'center' }}>
-                View School
-              </Link>
-            </div>
-          ))}
+    <PortalOrPublic title="Find Your Perfect Surf School" subtitle="Compare approved surf schools across Sri Lanka.">
+      <HeroBanner image={heroBeach} slogan="Explore. Surf. Enjoy." title="Every approved surf school in one place" />
+      <div className="card toolbar">
+        <SearchInput value={list.q} onChange={list.setQ} placeholder="Search by school name…" />
+        <FilterBar values={list.filters} onChange={list.setFilter} onReset={list.resetFilters} filters={[
+          { key: 'locationId', label: 'All locations', options: (locations ?? []).map((l) => ({ value: l.id, label: l.name })) },
+          { key: 'skillLevel', label: 'Any level', options: SKILL_OPTIONS },
+          { key: 'lessonType', label: 'Any lesson type', options: LESSON_TYPE_OPTIONS },
+          { key: 'sort', label: 'Sort by', options: SORTS },
+        ]} />
+        <div className="row" style={{ gap: 6 }}>
+          <input className="input" style={{ width: 120 }} type="number" min="0" step="1000" placeholder="Min LKR" value={list.filters.minPrice ?? ''} onChange={(e) => list.setFilter('minPrice', e.target.value)} aria-label="Minimum price" />
+          <span className="muted">–</span>
+          <input className="input" style={{ width: 120 }} type="number" min="0" step="1000" placeholder="Max LKR" value={list.filters.maxPrice ?? ''} onChange={(e) => list.setFilter('maxPrice', e.target.value)} aria-label="Maximum price" />
         </div>
       </div>
-    </div>
+
+      {list.error ? <ErrorState message={list.error} onRetry={list.reload} /> : list.loading ? (
+        <div className="card-grid">{[1, 2, 3, 4, 5, 6].map((i) => <Skeleton key={i} height={330} style={{ borderRadius: 14 }} />)}</div>
+      ) : list.rows.length === 0 ? (
+        <div className="card"><EmptyState icon={Search} title="No schools match your search" message="Try removing a filter or searching another name." /></div>
+      ) : (
+        <div className="card-grid">
+          {list.rows.map((s) => {
+            const selected = compare.some((x) => x.id === s.id)
+            return (
+              <div key={s.id} className={`card media-card${selected ? ' selected' : ''}`}>
+                <div className="media" style={{ height: 150 }}>
+                  <Img src={s.coverImageUrl} alt={s.name} />
+                  <label className="overlay-badge right badge no-dot" style={{ background: '#fff', color: 'var(--av-text)', cursor: 'pointer', boxShadow: 'var(--av-shadow)' }}>
+                    <input type="checkbox" checked={selected} onChange={() => toggleCompare(s)} disabled={!selected && compare.length >= 3} /> Compare
+                  </label>
+                </div>
+                <div className="body">
+                  <div className="row" style={{ flexWrap: 'nowrap', gap: 10, marginTop: -40 }}>
+                    <Img src={s.logoUrl} style={{ width: 56, height: 56, borderRadius: '50%', border: '3px solid #fff', objectFit: 'cover', background: '#fff', flexShrink: 0 }} />
+                  </div>
+                  <h3 style={{ fontSize: 17 }}>{s.name}</h3>
+                  <div className="small muted row" style={{ gap: 10 }}>
+                    <span className="row" style={{ gap: 3 }}><MapPin size={12} />{s.locationNames?.join(', ')}</span>
+                    {s.rating ? <span className="row" style={{ gap: 3 }}><Star size={12} fill="#f5b301" color="#f5b301" />{s.rating} ({s.reviewCount})</span> : <span>New</span>}
+                  </div>
+                  <div className="chips">{(s.lessonTypesOffered ?? []).map((t) => <span key={t} className="chip">{label(t)}</span>)}</div>
+                  <div style={{ marginTop: 'auto' }}>{s.minPrice ? <>from <strong style={{ fontSize: 17, color: 'var(--av-blue)' }}>{formatMoney(s.minPrice, s.currency)}</strong></> : <span className="muted">No lessons yet</span>}</div>
+                </div>
+                <div className="foot"><button className="btn btn-primary btn-sm btn-block" onClick={() => navigate(`${base}/${s.id}`)}>View Profile</button></div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+      <Pagination page={list.page} size={list.size} total={list.total} onPage={list.setPage} />
+
+      {compare.length > 0 && (
+        <div className="compare-bar">
+          <Columns3 size={18} />
+          <div className="row" style={{ flex: 1 }}>
+            {compare.map((s) => <span key={s.id} className="chip" style={{ background: 'rgba(255,255,255,.12)', color: '#fff' }}>{s.name}
+              <X size={12} style={{ cursor: 'pointer' }} onClick={() => toggleCompare(s)} /></span>)}
+            {compare.length < 2 && <span className="small" style={{ color: '#8fb3e0' }}>Select at least 2 schools</span>}
+          </div>
+          <button className="btn btn-ghost btn-sm" style={{ color: '#fff' }} onClick={() => setCompare([])}>Clear</button>
+          <button className="btn btn-primary btn-sm" disabled={compare.length < 2} onClick={() => navigate(`${base}/compare?ids=${compare.map((s) => s.id).join(',')}`)}>
+            Compare ({compare.length})
+          </button>
+        </div>
+      )}
+    </PortalOrPublic>
   )
 }
 
