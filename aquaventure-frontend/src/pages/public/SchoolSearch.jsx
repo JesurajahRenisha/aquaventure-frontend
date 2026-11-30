@@ -58,8 +58,8 @@ function SchoolSearch() {
                   </label>
                 </div>
                 <div className="body">
-                  <div className="row" style={{ flexWrap: 'nowrap', gap: 10, marginTop: -40 }}>
-                    <Img src={s.logoUrl} style={{ width: 56, height: 56, borderRadius: '50%', border: '3px solid #fff', objectFit: 'cover', background: '#fff', flexShrink: 0 }} />
+                  <div className="row" style={{ flexWrap: 'nowrap', gap: 10, marginTop: -44 }}>
+                    <Img src={s.logoUrl} alt={`${s.name} logo`} className="school-logo" />
                   </div>
                   <h3 style={{ fontSize: 17 }}>{s.name}</h3>
                   <div className="small muted row" style={{ gap: 10 }}>
