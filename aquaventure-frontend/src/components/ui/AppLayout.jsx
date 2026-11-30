@@ -55,7 +55,7 @@ export default function AppLayout(props) {
   return user?.role === 'SCHOOL_ADMIN' ? <SchoolShell {...props} /> : <PortalLayout {...props} />
 }
 
-function PortalLayout({ title, subtitle, actions, children }) {
+function PortalLayout({ title, subtitle, actions, art, children }) {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
@@ -105,7 +105,7 @@ function PortalLayout({ title, subtitle, actions, children }) {
       </aside>
 
       <main className="av-main">
-        <header className="av-topbar">
+        <header className={`av-topbar${art ? ' with-art' : ''}`} style={art ? { '--topbar-art': `url(${art})` } : undefined}>
           <button className="icon-btn plain av-hamburger" onClick={() => setOpen(true)} aria-label="Open menu"><Menu size={18} /></button>
           <div className="titles">
             <h1>{title}</h1>
