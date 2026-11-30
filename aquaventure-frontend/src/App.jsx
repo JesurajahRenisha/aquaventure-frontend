@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import ProtectedRoute from './components/ProtectedRoute'
+import { ToastProvider } from './components/ui'
 
 import LandingPage from './pages/public/LandingPage'
 import LoginPage from './pages/public/LoginPage'
@@ -31,48 +32,61 @@ import AdminDashboard from './pages/admin/AdminDashboard'
 import AdminUsers from './pages/admin/AdminUsers'
 import AdminSchools from './pages/admin/AdminSchools'
 import AdminLocations from './pages/admin/AdminLocations'
+import AdminBookings from './pages/admin/AdminBookings'
+import AdminReviews from './pages/admin/AdminReviews'
+import AdminAnalytics from './pages/admin/AdminAnalytics'
+
+const ADMIN = ['PLATFORM_ADMIN', 'COMMUNITY_ADMIN']
+const surfer = (el) => <ProtectedRoute role="SURFER">{el}</ProtectedRoute>
+const school = (el) => <ProtectedRoute role="SCHOOL_ADMIN">{el}</ProtectedRoute>
+const admin = (el) => <ProtectedRoute role={ADMIN}>{el}</ProtectedRoute>
 
 function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<LandingPage />} />
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
-          <Route path="/schools" element={<SchoolSearch />} />
-          <Route path="/schools/compare" element={<SchoolCompare />} />
-          <Route path="/schools/:id" element={<SchoolDetail />} />
+      <ToastProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+            <Route path="/schools" element={<SchoolSearch />} />
+            <Route path="/schools/compare" element={<SchoolCompare />} />
+            <Route path="/schools/:id" element={<SchoolDetail />} />
 
-          <Route path="/surfer" element={<ProtectedRoute role="SURFER"><SurferDashboard /></ProtectedRoute>} />
-          <Route path="/surfer/profile" element={<ProtectedRoute role="SURFER"><SurferProfile /></ProtectedRoute>} />
-          <Route path="/surfer/recommendation" element={<ProtectedRoute role="SURFER"><SurfRecommendation /></ProtectedRoute>} />
-          <Route path="/surfer/conditions" element={<ProtectedRoute role="SURFER"><SurfConditions /></ProtectedRoute>} />
-          <Route path="/surfer/spots" element={<ProtectedRoute role="SURFER"><SurfSpots /></ProtectedRoute>} />
-          <Route path="/surfer/progress" element={<ProtectedRoute role="SURFER"><SurfProgress /></ProtectedRoute>} />
-          <Route
-            path="/surfer/book/:schoolId/:lessonId"
-            element={<ProtectedRoute role="SURFER"><BookLessonSlot /></ProtectedRoute>}
-          />
-          <Route path="/surfer/book/confirmed" element={<ProtectedRoute role="SURFER"><BookingConfirmed /></ProtectedRoute>} />
-          <Route path="/surfer/bookings" element={<ProtectedRoute role="SURFER"><BookingHistory /></ProtectedRoute>} />
+            <Route path="/surfer" element={surfer(<SurferDashboard />)} />
+            <Route path="/surfer/profile" element={surfer(<SurferProfile />)} />
+            <Route path="/surfer/recommendation" element={surfer(<SurfRecommendation />)} />
+            <Route path="/surfer/conditions" element={surfer(<SurfConditions />)} />
+            <Route path="/surfer/spots" element={surfer(<SurfSpots />)} />
+            <Route path="/surfer/schools" element={surfer(<SchoolSearch />)} />
+            <Route path="/surfer/schools/compare" element={surfer(<SchoolCompare />)} />
+            <Route path="/surfer/schools/:id" element={surfer(<SchoolDetail />)} />
+            <Route path="/surfer/progress" element={surfer(<SurfProgress />)} />
+            <Route path="/surfer/book/:schoolId/:lessonId" element={surfer(<BookLessonSlot />)} />
+            <Route path="/surfer/book/confirmed" element={surfer(<BookingConfirmed />)} />
+            <Route path="/surfer/bookings" element={surfer(<BookingHistory />)} />
 
-          <Route path="/school" element={<ProtectedRoute role="SCHOOL_ADMIN"><SchoolDashboard /></ProtectedRoute>} />
-          <Route path="/school/profile" element={<ProtectedRoute role="SCHOOL_ADMIN"><SchoolProfile /></ProtectedRoute>} />
-          <Route path="/school/lessons" element={<ProtectedRoute role="SCHOOL_ADMIN"><SchoolLessons /></ProtectedRoute>} />
-          <Route path="/school/slots" element={<ProtectedRoute role="SCHOOL_ADMIN"><SchoolSlots /></ProtectedRoute>} />
-          <Route path="/school/instructors" element={<ProtectedRoute role="SCHOOL_ADMIN"><SchoolInstructors /></ProtectedRoute>} />
-          <Route path="/school/equipment" element={<ProtectedRoute role="SCHOOL_ADMIN"><SchoolEquipment /></ProtectedRoute>} />
-          <Route path="/school/bookings" element={<ProtectedRoute role="SCHOOL_ADMIN"><SchoolBookings /></ProtectedRoute>} />
+            <Route path="/school" element={school(<SchoolDashboard />)} />
+            <Route path="/school/profile" element={school(<SchoolProfile />)} />
+            <Route path="/school/lessons" element={school(<SchoolLessons />)} />
+            <Route path="/school/slots" element={school(<SchoolSlots />)} />
+            <Route path="/school/instructors" element={school(<SchoolInstructors />)} />
+            <Route path="/school/equipment" element={school(<SchoolEquipment />)} />
+            <Route path="/school/bookings" element={school(<SchoolBookings />)} />
 
-          <Route path="/admin" element={<ProtectedRoute role="PLATFORM_ADMIN"><AdminDashboard /></ProtectedRoute>} />
-          <Route path="/admin/users" element={<ProtectedRoute role="PLATFORM_ADMIN"><AdminUsers /></ProtectedRoute>} />
-          <Route path="/admin/schools" element={<ProtectedRoute role="PLATFORM_ADMIN"><AdminSchools /></ProtectedRoute>} />
-          <Route path="/admin/locations" element={<ProtectedRoute role="PLATFORM_ADMIN"><AdminLocations /></ProtectedRoute>} />
+            <Route path="/admin" element={admin(<AdminDashboard />)} />
+            <Route path="/admin/schools" element={admin(<AdminSchools />)} />
+            <Route path="/admin/users" element={admin(<AdminUsers />)} />
+            <Route path="/admin/bookings" element={admin(<AdminBookings />)} />
+            <Route path="/admin/reviews" element={admin(<AdminReviews />)} />
+            <Route path="/admin/locations" element={admin(<AdminLocations />)} />
+            <Route path="/admin/analytics" element={admin(<AdminAnalytics />)} />
 
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </BrowserRouter>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </ToastProvider>
     </AuthProvider>
   )
 }
