@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { Bell, CheckCheck } from 'lucide-react'
 import { getMyNotifications, markRead, markAllRead } from '../api/notificationsApi'
 import { useAuth } from '../context/AuthContext'
+import { formatRelative } from '../utils/format'
 
 const POLL_MS = 30000
 
@@ -24,7 +26,7 @@ function NotificationsBell() {
 
   const load = async () => {
     try {
-      const page = await getMyNotifications()
+      const page = await getMyNotifications({ size: 20, sort: 'createdAt,desc' })
       setNotifications(page.content ?? [])
     } catch {
       // keep whatever we already have on a transient failure
@@ -32,32 +34,27 @@ function NotificationsBell() {
   }
 
   useEffect(() => {
-    load()
+    const first = setTimeout(load, 0)
     const interval = setInterval(load, POLL_MS)
     window.addEventListener('focus', load)
     return () => {
+      clearTimeout(first)
       clearInterval(interval)
       window.removeEventListener('focus', load)
     }
   }, [])
 
   useEffect(() => {
-    function handleClickOutside(event) {
-      if (containerRef.current && !containerRef.current.contains(event.target)) {
-        setOpen(false)
-      }
-    }
+    const handleClickOutside = (event) => containerRef.current && !containerRef.current.contains(event.target) && setOpen(false)
     document.addEventListener('mousedown', handleClickOutside)
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
   const unreadCount = notifications.filter((n) => !n.read).length
 
-  const handleItemClick = async (notification) => {
+  const handleItemClick = (notification) => {
     if (!notification.read) {
-      setNotifications((prev) =>
-        prev.map((n) => (n.id === notification.id ? { ...n, read: true } : n))
-      )
+      setNotifications((prev) => prev.map((n) => (n.id === notification.id ? { ...n, read: true } : n)))
       markRead(notification.id).catch(() => {})
     }
     setOpen(false)
@@ -75,29 +72,30 @@ function NotificationsBell() {
   }
 
   return (
-    <div className="notif-bell" ref={containerRef}>
-      <span onClick={() => setOpen((o) => !o)} title="Notifications">
-        🔔{unreadCount > 0 && <span className="notif-badge">{unreadCount}</span>}
-      </span>
+    <div style={{ position: 'relative' }} ref={containerRef}>
+      <button className="icon-btn plain" onClick={() => setOpen((o) => !o)} aria-label={`Notifications (${unreadCount} unread)`}>
+        <Bell size={18} />
+        {unreadCount > 0 && <span className="dot">{unreadCount > 9 ? '9+' : unreadCount}</span>}
+      </button>
       {open && (
-        <div className="notif-dropdown">
-          <div className="notif-dropdown-header">
+        <div className="menu" style={{ width: 340, maxWidth: 'calc(100vw - 32px)' }}>
+          <div className="row between" style={{ padding: '6px 10px' }}>
             <strong>Notifications</strong>
-            <button className="btn btn-secondary" style={{ padding: '4px 10px', fontSize: 12 }} onClick={handleMarkAllRead}>
-              Mark all read
-            </button>
+            {unreadCount > 0 && <button className="btn btn-ghost btn-sm" style={{ width: 'auto' }} onClick={handleMarkAllRead}><CheckCheck size={14} /> Mark all read</button>}
           </div>
-          {notifications.length === 0 && <div className="empty-state">No notifications yet</div>}
-          {notifications.map((n) => (
-            <div
-              key={n.id}
-              className={`notif-item${n.read ? '' : ' unread'}`}
-              onClick={() => handleItemClick(n)}
-            >
-              {n.message ?? n.type}
-              <div className="notif-item-time">{new Date(n.createdAt).toLocaleString()}</div>
-            </div>
-          ))}
+          <div className="sep" />
+          <div style={{ maxHeight: 360, overflowY: 'auto' }}>
+            {notifications.length === 0 && <div className="muted" style={{ padding: 16, textAlign: 'center' }}>You&apos;re all caught up</div>}
+            {notifications.map((n) => (
+              <button key={n.id} onClick={() => handleItemClick(n)} style={{ alignItems: 'flex-start', background: n.read ? undefined : '#f3f8ff' }}>
+                <span style={{ width: 8, height: 8, borderRadius: 4, marginTop: 6, flexShrink: 0, background: n.read ? 'transparent' : 'var(--av-blue)' }} />
+                <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  <span style={{ fontSize: 13 }}>{n.message}</span>
+                  <span className="small faint">{formatRelative(n.createdAt)}</span>
+                </span>
+              </button>
+            ))}
+          </div>
         </div>
       )}
     </div>

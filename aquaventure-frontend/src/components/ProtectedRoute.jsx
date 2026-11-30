@@ -1,7 +1,9 @@
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { HOME_BY_ROLE } from '../utils/roles'
 
-/** Redirects to /login if not authenticated, or to the user's own dashboard if their role doesn't match. */
+
+/** Redirects to /login if not authenticated, or to the user's own portal if their role isn't allowed. */
 function ProtectedRoute({ role, children }) {
   const { user } = useAuth()
 
@@ -9,9 +11,9 @@ function ProtectedRoute({ role, children }) {
     return <Navigate to="/login" replace />
   }
 
-  if (role && user.role !== role) {
-    const home = { SURFER: '/surfer', SCHOOL_ADMIN: '/school', PLATFORM_ADMIN: '/admin' }[user.role] ?? '/login'
-    return <Navigate to={home} replace />
+  const allowed = Array.isArray(role) ? role : role ? [role] : null
+  if (allowed && !allowed.includes(user.role)) {
+    return <Navigate to={HOME_BY_ROLE[user.role] ?? '/login'} replace />
   }
 
   return children

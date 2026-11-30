@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
+import { errorMessage } from '../../utils/format'
 import '../../layouts/AuthLayout.css'
+import logoWide from '../../assets/brand/logo-wide.png'
 
-const HOME_BY_ROLE = { SURFER: '/surfer', SCHOOL_ADMIN: '/school', PLATFORM_ADMIN: '/admin' }
+import { HOME_BY_ROLE } from '../../utils/roles'
 
 function LoginPage() {
   const { login } = useAuth()
@@ -26,8 +28,7 @@ function LoginPage() {
       const response = await login(form.email, form.password)
       navigate(HOME_BY_ROLE[response.role] ?? '/surfer')
     } catch (error) {
-      const apiData = error.response?.data
-      const message = apiData?.message || apiData?.error || 'Sign in failed. Please check your credentials.'
+      const message = errorMessage(error, 'Sign in failed. Please check your credentials.')
       setStatus({ message, isError: true })
     } finally {
       setIsSubmitting(false)
@@ -39,7 +40,7 @@ function LoginPage() {
       <div className="auth-container">
         <div className="auth-card">
           <Link to="/" className="auth-logo">
-            <span className="auth-logo-text">AquaVenture</span>
+            <img src={logoWide} alt="AquaVenture" style={{ height: 44 }} />
             <div className="auth-tagline">Surf Smart, Surf Safe</div>
           </Link>
 
