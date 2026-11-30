@@ -27,6 +27,9 @@ import SchoolSlots from './pages/school/SchoolSlots'
 import SchoolInstructors from './pages/school/SchoolInstructors'
 import SchoolEquipment from './pages/school/SchoolEquipment'
 import SchoolBookings from './pages/school/SchoolBookings'
+import SchoolAnalytics from './pages/school/SchoolAnalytics'
+import SchoolAccount from './pages/school/SchoolAccount'
+import SchoolSettings from './pages/school/SchoolSettings'
 
 import AdminDashboard from './pages/admin/AdminDashboard'
 import AdminUsers from './pages/admin/AdminUsers'
@@ -74,6 +77,9 @@ function App() {
             <Route path="/school/instructors" element={school(<SchoolInstructors />)} />
             <Route path="/school/equipment" element={school(<SchoolEquipment />)} />
             <Route path="/school/bookings" element={school(<SchoolBookings />)} />
+            <Route path="/school/analytics" element={school(<SchoolAnalytics />)} />
+            <Route path="/school/account" element={school(<SchoolAccount />)} />
+            <Route path="/school/settings" element={school(<SchoolSettings />)} />
 
             <Route path="/admin" element={admin(<AdminDashboard />)} />
             <Route path="/admin/schools" element={admin(<AdminSchools />)} />

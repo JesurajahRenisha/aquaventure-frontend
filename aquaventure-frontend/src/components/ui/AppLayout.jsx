@@ -11,6 +11,7 @@ import { Avatar } from './Primitives'
 import { ConfirmDialog } from './Overlays'
 import { label } from '../../utils/format'
 import { HOME_BY_ROLE } from '../../utils/roles'
+import SchoolShell from './SchoolShell'
 import logoMark from '../../assets/brand/logo-mark.png'
 import sidebarArt from '../../assets/brand/sidebar-bg.jpg'
 
@@ -49,7 +50,12 @@ const ROLE_LABEL = { SURFER: 'Surfer', SCHOOL_ADMIN: 'Surf Provider', PLATFORM_A
 const PROFILE_ROUTE = { SURFER: '/surfer/profile', SCHOOL_ADMIN: '/school/profile' }
 
 /** The one layout used by all three portals: sidebar + sticky top bar. */
-export default function AppLayout({ title, subtitle, actions, children }) {
+export default function AppLayout(props) {
+  const { user } = useAuth()
+  return user?.role === 'SCHOOL_ADMIN' ? <SchoolShell {...props} /> : <PortalLayout {...props} />
+}
+
+function PortalLayout({ title, subtitle, actions, art, children }) {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
@@ -94,12 +100,12 @@ export default function AppLayout({ title, subtitle, actions, children }) {
           ))}
         </nav>
         <div className="av-nav av-logout">
-          <button onClick={() => setConfirmLogout(true)}><LogOut size={18} /> Logout</button>
+          <button className="logout-btn" onClick={() => setConfirmLogout(true)}><span className="ico"><LogOut size={17} /></span> Logout</button>
         </div>
       </aside>
 
       <main className="av-main">
-        <header className="av-topbar">
+        <header className={`av-topbar${art ? ' with-art' : ''}`} style={art ? { '--topbar-art': `url(${art})` } : undefined}>
           <button className="icon-btn plain av-hamburger" onClick={() => setOpen(true)} aria-label="Open menu"><Menu size={18} /></button>
           <div className="titles">
             <h1>{title}</h1>
