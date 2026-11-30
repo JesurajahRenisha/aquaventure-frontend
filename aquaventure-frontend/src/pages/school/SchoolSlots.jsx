@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { CalendarClock, CalendarX, CheckCircle2, Pencil, Plus, Trash2, Users } from 'lucide-react'
 import {
   AppLayout, ConfirmDialog, DataTable, EmptyState, Field, FilterBar, Input, Modal, Pagination, SearchInput, Select, StatCard,
@@ -8,22 +9,9 @@ import useAsync from '../../hooks/useAsync'
 import useListQuery from '../../hooks/useListQuery'
 import { createSlot, deleteSlot, getSlotSummary, listMyInstructors, listMyLessons, listMySlots, updateSlot } from '../../api/schoolAdminApi'
 import { errorMessage, formatDate, formatShortDay, formatTimeRange, todayIso } from '../../utils/format'
+import { addMinutes, localParts, toInstant } from '../../utils/slotTime'
 
-/** Slot times are entered in Sri Lankan time (UTC+05:30). */
-const toInstant = (date, time) => new Date(`${date}T${time}:00+05:30`).toISOString()
-const localParts = (iso) => {
-  const d = new Date(iso)
-  const date = d.toLocaleDateString('en-CA', { timeZone: 'Asia/Colombo' })
-  const time = d.toLocaleTimeString('en-GB', { timeZone: 'Asia/Colombo', hour: '2-digit', minute: '2-digit' })
-  return { date, time }
-}
-const addMinutes = (time, minutes) => {
-  const [h, m] = time.split(':').map(Number)
-  const total = Math.min(23 * 60 + 59, h * 60 + m + minutes)
-  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
-}
-
-function SlotForm({ open, slot, lessons, instructors, onClose, onSaved }) {
+export function SlotForm({ open, slot, lessons, instructors, defaults, onClose, onSaved }) {
   const toast = useToast()
   const [form, setForm] = useState({})
   const [error, setError] = useState(null)
@@ -37,11 +25,12 @@ function SlotForm({ open, slot, lessons, instructors, onClose, onSaved }) {
       const e = localParts(slot.endTime)
       setForm({ lessonId: slot.lessonId, instructorId: slot.instructorId, date: s.date, start: s.time, end: e.time, capacity: slot.capacity })
     } else {
-      const first = lessons[0]
-      setForm({ lessonId: first?.id ?? '', instructorId: instructors[0]?.id ?? '', date: todayIso(), start: '06:00',
+      const first = lessons.find((l) => String(l.id) === String(defaults?.lessonId)) ?? lessons[0]
+      setForm({ lessonId: first?.id ?? '', instructorId: instructors[0]?.id ?? '', date: defaults?.date ?? todayIso(), start: '06:00',
         end: addMinutes('06:00', Math.min(first?.durationMinutes ?? 120, 120)), capacity: first?.maxParticipants ?? 6 })
     }
-  }, [open, slot, lessons, instructors])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, slot])
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
   const pickLesson = (e) => {
@@ -101,7 +90,8 @@ function SchoolSlots() {
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const [deleting, setDeleting] = useState(null)
-  const list = useListQuery(listMySlots, { sort: 'startTime,asc', initialFilters: { from: todayIso() } })
+  const [params] = useSearchParams()
+  const list = useListQuery(listMySlots, { sort: 'startTime,asc', initialFilters: { from: todayIso(), lessonId: params.get('lessonId') ?? '' } })
   const summary = useAsync(getSlotSummary, [list.data])
   const { data: lessons } = useAsync(() => listMyLessons({ size: 100, status: 'ACTIVE', sort: 'title' }).then((p) => p.content), [], { initial: [] })
   const { data: instructors } = useAsync(() => listMyInstructors({ size: 100, status: 'ACTIVE', sort: 'name' }).then((p) => p.content), [], { initial: [] })
@@ -124,7 +114,7 @@ function SchoolSlots() {
   ]
 
   return (
-    <AppLayout title="Lesson Slots" subtitle="Schedule when each lesson runs and who teaches it."
+    <AppLayout title="Slot Calendar" subtitle="Every scheduled slot, with filters by lesson, instructor and date."
       actions={<button className="btn btn-primary" onClick={() => { setEditing(null); setFormOpen(true) }} disabled={!lessons.length}><Plus size={16} /> Add Slot</button>}>
       <div className="stat-grid">
         <StatCard icon={CalendarClock} label="Upcoming Slots" value={s?.totalSlots} />

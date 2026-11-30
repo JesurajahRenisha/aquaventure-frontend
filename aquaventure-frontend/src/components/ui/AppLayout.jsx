@@ -11,6 +11,7 @@ import { Avatar } from './Primitives'
 import { ConfirmDialog } from './Overlays'
 import { label } from '../../utils/format'
 import { HOME_BY_ROLE } from '../../utils/roles'
+import SchoolShell from './SchoolShell'
 import logoMark from '../../assets/brand/logo-mark.png'
 import sidebarArt from '../../assets/brand/sidebar-bg.jpg'
 
@@ -49,7 +50,12 @@ const ROLE_LABEL = { SURFER: 'Surfer', SCHOOL_ADMIN: 'Surf Provider', PLATFORM_A
 const PROFILE_ROUTE = { SURFER: '/surfer/profile', SCHOOL_ADMIN: '/school/profile' }
 
 /** The one layout used by all three portals: sidebar + sticky top bar. */
-export default function AppLayout({ title, subtitle, actions, children }) {
+export default function AppLayout(props) {
+  const { user } = useAuth()
+  return user?.role === 'SCHOOL_ADMIN' ? <SchoolShell {...props} /> : <PortalLayout {...props} />
+}
+
+function PortalLayout({ title, subtitle, actions, children }) {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)

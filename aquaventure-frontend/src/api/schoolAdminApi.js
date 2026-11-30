@@ -59,3 +59,5 @@ export const rejectBookingWithReason = (id, reason) =>
   apiClient.patch(`/school/me/bookings/${id}/reject`, { reason }).then((r) => r.data)
 export const changeBookingInstructor = (id, instructorId) =>
   apiClient.patch(`/school/me/bookings/${id}/instructor`, { instructorId }).then((r) => r.data)
+export const getSchoolAnalytics = (range = '30d') =>
+  apiClient.get('/school/me/dashboard/analytics', { params: { range } }).then((r) => r.data)
