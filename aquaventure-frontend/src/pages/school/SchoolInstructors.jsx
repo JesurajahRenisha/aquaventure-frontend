@@ -1,203 +1,134 @@
 import { useEffect, useState } from 'react'
-import DashboardLayout from '../../layouts/DashboardLayout'
-import SchoolApprovalGate from '../../components/SchoolApprovalGate'
-import { useAuth } from '../../context/AuthContext'
-import { listMyInstructors, createInstructor, updateInstructor, deleteInstructor } from '../../api/schoolAdminApi'
+import { GraduationCap, Mail, Pencil, Phone, Plus, Trash2, UserCheck, UserX } from 'lucide-react'
+import {
+  AppLayout, Avatar, ChipSelect, ConfirmDialog, DataTable, EmptyState, Field, FilterBar, ImageUpload, Input, Modal, Pagination,
+  SearchInput, Select, StatCard, StatusBadge, TagInput, Textarea, useToast,
+} from '../../components/ui'
+import useAsync from '../../hooks/useAsync'
+import useListQuery from '../../hooks/useListQuery'
+import { createInstructor, deleteInstructor, getInstructorSummary, listMyInstructors, updateInstructor } from '../../api/schoolAdminApi'
+import { errorMessage, fieldErrors, label } from '../../utils/format'
+import { CERTIFICATIONS, INSTRUCTOR_STATUS_OPTIONS, LANGUAGES, SKILL_LEVELS, SKILL_OPTIONS } from '../../constants'
 
-const EMPTY_FORM = { name: '', bio: '', experienceYears: '', certifications: '', languages: '', skillLevelsTaught: [], active: true }
+const EMPTY = { name: '', phone: '', email: '', experienceYears: '', skillLevelsTaught: ['BEGINNER'], languages: ['English'],
+  certifications: [], bio: '', status: 'ACTIVE', photoUrl: '' }
 
-function SchoolInstructors() {
-  const { user } = useAuth()
-  const [instructors, setInstructors] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [editing, setEditing] = useState(null)
-  const [form, setForm] = useState(EMPTY_FORM)
-  const [error, setError] = useState('')
-
-  const load = async () => {
-    if (user?.schoolStatus !== 'APPROVED') {
-      setLoading(false)
-      return
-    }
-    setLoading(true)
-    const page = await listMyInstructors()
-    setInstructors(page.content ?? [])
-    setLoading(false)
-  }
-
+function InstructorForm({ open, instructor, onClose, onSaved }) {
+  const toast = useToast()
+  const [form, setForm] = useState(EMPTY)
+  const [errors, setErrors] = useState({})
+  const [busy, setBusy] = useState(false)
   useEffect(() => {
-    load()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.schoolStatus])
-
-  const openCreate = () => {
-    setEditing('new')
-    setForm(EMPTY_FORM)
-    setError('')
-  }
-
-  const openEdit = (instructor) => {
-    setEditing(instructor.id)
-    setForm({
-      name: instructor.name,
-      bio: instructor.bio ?? '',
-      experienceYears: instructor.experienceYears ?? '',
-      certifications: (instructor.certifications ?? []).join(', '),
-      languages: (instructor.languages ?? []).join(', '),
-      skillLevelsTaught: instructor.skillLevelsTaught ?? [],
-      active: instructor.active,
-    })
-    setError('')
-  }
-
-  const closeModal = () => setEditing(null)
-
-  const toggleSkill = (level) => {
-    setForm((f) => ({
-      ...f,
-      skillLevelsTaught: f.skillLevelsTaught.includes(level)
-        ? f.skillLevelsTaught.filter((x) => x !== level)
-        : [...f.skillLevelsTaught, level],
-    }))
-  }
-
-  const handleSubmit = async (event) => {
-    event.preventDefault()
-    setError('')
-    const payload = {
-      name: form.name,
-      bio: form.bio || null,
-      experienceYears: form.experienceYears === '' ? null : Number(form.experienceYears),
-      certifications: form.certifications.split(',').map((s) => s.trim()).filter(Boolean),
-      languages: form.languages.split(',').map((s) => s.trim()).filter(Boolean),
-      skillLevelsTaught: form.skillLevelsTaught,
-      active: form.active,
+    if (open) {
+      setErrors({})
+      setForm(instructor ? { ...EMPTY, ...instructor, experienceYears: instructor.experienceYears ?? '',
+        skillLevelsTaught: instructor.skillLevelsTaught ?? [], photoUrl: instructor.photoUrl ?? '' } : EMPTY)
     }
+  }, [open, instructor])
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e?.target ? e.target.value : e }))
+
+  const save = async () => {
+    const errs = {}
+    if (!form.name.trim()) errs.name = 'Full name is required'
+    if (form.email && !/^\S+@\S+\.\S+$/.test(form.email)) errs.email = 'Enter a valid email address'
+    if (form.phone && !/^[+\d][\d\s-]{6,}$/.test(form.phone)) errs.phone = 'Enter a valid phone number'
+    if (form.experienceYears !== '' && (Number(form.experienceYears) < 0 || Number(form.experienceYears) > 60)) errs.experienceYears = 'Between 0 and 60 years'
+    if (!form.skillLevelsTaught.length) errs.skillLevelsTaught = 'Choose at least one skill level'
+    setErrors(errs)
+    if (Object.keys(errs).length) return
+    setBusy(true)
+    const payload = { ...form, experienceYears: form.experienceYears === '' ? null : Number(form.experienceYears),
+      email: form.email || null, phone: form.phone || null, photoUrl: form.photoUrl || null, active: form.status === 'ACTIVE' }
     try {
-      if (editing === 'new') {
-        await createInstructor(payload)
-      } else {
-        await updateInstructor(editing, payload)
-      }
-      closeModal()
-      load()
-    } catch (err) {
-      setError(err.response?.data?.error?.message ?? 'Could not save instructor.')
+      await (instructor ? updateInstructor(instructor.id, payload) : createInstructor(payload))
+      toast.success(instructor ? 'Instructor updated' : 'Instructor added')
+      onSaved()
+      onClose()
+    } catch (e) {
+      setErrors(fieldErrors(e))
+      toast.error(errorMessage(e))
+    } finally {
+      setBusy(false)
     }
-  }
-
-  const handleDelete = async (id) => {
-    if (!window.confirm('Remove this instructor?')) return
-    await deleteInstructor(id)
-    load()
   }
 
   return (
-    <DashboardLayout role="SCHOOL_ADMIN" title="Instructors">
-      <SchoolApprovalGate>
-        <div className="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-            <h2 className="card-title" style={{ marginBottom: 0 }}>My Instructors</h2>
-            <button type="button" className="btn btn-primary" onClick={openCreate}>+ Add Instructor</button>
-          </div>
+    <Modal open={open} onClose={onClose} size="lg" title={instructor ? 'Edit Instructor' : 'Add Instructor'} footer={<>
+      <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
+      <button className="btn btn-primary" onClick={save} disabled={busy}>{busy ? 'Saving…' : 'Save Instructor'}</button>
+    </>}>
+      <div className="form-grid">
+        <Field label="Full Name" error={errors.name}><Input value={form.name} onChange={set('name')} /></Field>
+        <Field label="Phone Number" error={errors.phone}><Input value={form.phone ?? ''} onChange={set('phone')} placeholder="+94 77 123 4567" /></Field>
+        <Field label="Email Address" error={errors.email}><Input type="email" value={form.email ?? ''} onChange={set('email')} /></Field>
+        <Field label="Years of Experience" error={errors.experienceYears}><Input type="number" min="0" value={form.experienceYears} onChange={set('experienceYears')} /></Field>
+        <Field label="Skill Levels" error={errors.skillLevelsTaught} className="span-2"><ChipSelect options={SKILL_OPTIONS} value={form.skillLevelsTaught} onChange={set('skillLevelsTaught')} /></Field>
+        <Field label="Languages" className="span-2"><TagInput value={form.languages} onChange={set('languages')} suggestions={LANGUAGES} placeholder="Add a language" /></Field>
+        <Field label="Certifications" optional className="span-2"><TagInput value={form.certifications} onChange={set('certifications')} suggestions={CERTIFICATIONS} placeholder="Add a certification" /></Field>
+        <Field label="Short Description" optional className="span-2"><Textarea value={form.bio ?? ''} onChange={set('bio')} maxLength={2000} /></Field>
+        <Field label="Status"><Select value={form.status} onChange={set('status')} options={INSTRUCTOR_STATUS_OPTIONS} /></Field>
+        <Field label="Photo" optional><ImageUpload value={form.photoUrl} onChange={set('photoUrl')} category="instructors" shape="circle" height={110} /></Field>
+      </div>
+    </Modal>
+  )
+}
 
-          {loading && <p>Loading...</p>}
-          {!loading && instructors.length === 0 && <p className="empty-state">No instructors added yet.</p>}
+function SchoolInstructors() {
+  const toast = useToast()
+  const list = useListQuery(listMyInstructors, { sort: 'name,asc' })
+  const summary = useAsync(getInstructorSummary, [list.data])
+  const [formOpen, setFormOpen] = useState(false)
+  const [editing, setEditing] = useState(null)
+  const [deleting, setDeleting] = useState(null)
+  const s = summary.data
 
-          {!loading && instructors.length > 0 && (
-            <div style={{ overflowX: 'auto' }}>
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Name</th>
-                    <th>Experience</th>
-                    <th>Skill Levels</th>
-                    <th>Status</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {instructors.map((i) => (
-                    <tr key={i.id}>
-                      <td>{i.name}</td>
-                      <td>{i.experienceYears ?? '-'} yrs</td>
-                      <td>{(i.skillLevelsTaught ?? []).join(', ')}</td>
-                      <td>
-                        <span className={`status-badge status-${i.active ? 'active' : 'inactive'}`}>
-                          {i.active ? 'Active' : 'Inactive'}
-                        </span>
-                      </td>
-                      <td>
-                        <div className="row-actions">
-                          <button type="button" className="btn btn-secondary" onClick={() => openEdit(i)}>Edit</button>
-                          <button type="button" className="btn btn-danger" onClick={() => handleDelete(i.id)}>Remove</button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+  const columns = [
+    { key: 'name', header: 'Instructor', render: (i) => (
+      <div className="cell-media"><Avatar src={i.photoUrl} name={i.name} size={40} /><div style={{ minWidth: 0 }}>
+        <div className="strong">{i.name}</div><div className="small muted clamp-2" style={{ maxWidth: 220 }}>{i.certifications?.join(' · ') || '—'}</div></div></div>) },
+    { key: 'exp', header: 'Experience', render: (i) => (i.experienceYears != null ? `${i.experienceYears} yrs` : '—') },
+    { key: 'levels', header: 'Skill levels', render: (i) => <div className="chips">{SKILL_LEVELS.filter((l) => i.skillLevelsTaught?.includes(l)).map((l) => <span key={l} className="chip blue">{label(l)}</span>)}</div> },
+    { key: 'langs', header: 'Languages', render: (i) => i.languages?.join(', ') || '—' },
+    { key: 'contact', header: 'Contact', render: (i) => (
+      <div className="small">{i.phone && <div className="row" style={{ gap: 4 }}><Phone size={12} />{i.phone}</div>}
+        {i.email && <div className="row muted" style={{ gap: 4 }}><Mail size={12} />{i.email}</div>}{!i.phone && !i.email && '—'}</div>) },
+    { key: 'status', header: 'Status', render: (i) => <StatusBadge status={i.status} /> },
+    { key: 'actions', header: '', align: 'right', render: (i) => (
+      <div className="cell-actions">
+        <button className="icon-btn sm" title="Edit" aria-label="Edit" onClick={() => { setEditing(i); setFormOpen(true) }}><Pencil size={15} /></button>
+        <button className="icon-btn sm danger" title="Delete" aria-label="Delete" onClick={() => setDeleting(i)}><Trash2 size={15} /></button>
+      </div>) },
+  ]
+
+  return (
+    <AppLayout title="Instructors" subtitle="Your coaching team, their levels and languages."
+      actions={<button className="btn btn-primary" onClick={() => { setEditing(null); setFormOpen(true) }}><Plus size={16} /> Add Instructor</button>}>
+      <div className="stat-grid">
+        <StatCard icon={GraduationCap} label="Total Instructors" value={s?.totalInstructors} />
+        <StatCard icon={UserCheck} label="Active" value={s?.activeInstructors} tone="green" />
+        <StatCard icon={UserX} label="Inactive / On leave" value={s?.inactiveInstructors} tone="grey" />
+      </div>
+      <div className="card flush">
+        <div style={{ padding: 16 }} className="toolbar">
+          <SearchInput value={list.q} onChange={list.setQ} placeholder="Search by name, email or phone…" />
+          <FilterBar values={list.filters} onChange={list.setFilter} onReset={list.resetFilters} filters={[
+            { key: 'status', label: 'All statuses', options: INSTRUCTOR_STATUS_OPTIONS },
+            { key: 'skillLevel', label: 'All skill levels', options: SKILL_OPTIONS },
+          ]} />
         </div>
-
-        {editing && (
-          <div className="modal-overlay" onClick={closeModal}>
-            <div className="modal-box" onClick={(e) => e.stopPropagation()}>
-              <h2 className="card-title">{editing === 'new' ? 'Add Instructor' : 'Edit Instructor'}</h2>
-              <form onSubmit={handleSubmit}>
-                <div className="form-group">
-                  <label className="form-label" htmlFor="name">Name</label>
-                  <input id="name" className="form-input" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} required />
-                </div>
-                <div className="form-group">
-                  <label className="form-label" htmlFor="bio">Bio</label>
-                  <textarea id="bio" className="form-input" rows={2} value={form.bio} onChange={(e) => setForm((f) => ({ ...f, bio: e.target.value }))} />
-                </div>
-                <div className="form-group">
-                  <label className="form-label" htmlFor="experienceYears">Experience (years)</label>
-                  <input id="experienceYears" type="number" min="0" className="form-input" value={form.experienceYears} onChange={(e) => setForm((f) => ({ ...f, experienceYears: e.target.value }))} />
-                </div>
-                <div className="form-group">
-                  <label className="form-label" htmlFor="certifications">Certifications (comma-separated)</label>
-                  <input id="certifications" className="form-input" value={form.certifications} onChange={(e) => setForm((f) => ({ ...f, certifications: e.target.value }))} />
-                </div>
-                <div className="form-group">
-                  <label className="form-label" htmlFor="languages">Languages (comma-separated)</label>
-                  <input id="languages" className="form-input" value={form.languages} onChange={(e) => setForm((f) => ({ ...f, languages: e.target.value }))} />
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Skill Levels Taught</label>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    {['BEGINNER', 'INTERMEDIATE', 'ADVANCED'].map((level) => (
-                      <button
-                        key={level}
-                        type="button"
-                        className={form.skillLevelsTaught.includes(level) ? 'btn btn-primary' : 'btn btn-secondary'}
-                        onClick={() => toggleSkill(level)}
-                      >
-                        {level}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="form-group">
-                  <label className="form-label" htmlFor="active">
-                    <input id="active" type="checkbox" checked={form.active} onChange={(e) => setForm((f) => ({ ...f, active: e.target.checked }))} style={{ marginRight: 8 }} />
-                    Currently active
-                  </label>
-                </div>
-                {error && <p className="error-text">{error}</p>}
-                <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
-                  <button type="submit" className="btn btn-primary">Save</button>
-                  <button type="button" className="btn btn-secondary" onClick={closeModal}>Cancel</button>
-                </div>
-              </form>
-            </div>
-          </div>
-        )}
-      </SchoolApprovalGate>
-    </DashboardLayout>
+        <DataTable columns={columns} rows={list.rows} loading={list.loading}
+          empty={<EmptyState icon={GraduationCap} title="No instructors found" message="Add instructors so you can assign them to lesson slots." />} />
+        <Pagination page={list.page} size={list.size} total={list.total} onPage={list.setPage} />
+      </div>
+      <InstructorForm open={formOpen} instructor={editing} onClose={() => setFormOpen(false)} onSaved={list.reload} />
+      <ConfirmDialog open={!!deleting} title="Remove instructor?" confirmLabel="Remove"
+        message={`${deleting?.name} will be removed. Instructors with upcoming bookings can't be removed, and instructors with past lessons are set to inactive instead.`}
+        onClose={() => setDeleting(null)} onConfirm={async () => {
+          const r = await deleteInstructor(deleting?.id)
+          toast.success(r?.deactivated ? r.message : 'Instructor removed')
+          list.reload()
+        }} />
+    </AppLayout>
   )
 }
 

@@ -1,210 +1,122 @@
-import { useEffect, useState } from 'react'
-import DashboardLayout from '../../layouts/DashboardLayout'
-import SchoolApprovalGate from '../../components/SchoolApprovalGate'
-import { useAuth } from '../../context/AuthContext'
-import { getMyBookings, acceptBooking, rejectBooking, completeBooking, giveProgressFeedback } from '../../api/schoolAdminApi'
+import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { Check, CheckCheck, Eye, UserCog, X } from 'lucide-react'
+import {
+  ActionMenu, AppLayout, ConfirmDialog, DataTable, EmptyState, Field, FilterBar, Modal, Pagination, SearchInput, Select,
+  StatusBadge, StatusTabs, useToast,
+} from '../../components/ui'
+import BookingDetails from '../../components/BookingDetails'
+import useAsync from '../../hooks/useAsync'
+import useListQuery from '../../hooks/useListQuery'
+import {
+  acceptBooking, changeBookingInstructor, completeBooking, getBooking, getBookingSummary, getMyBookings, listMyInstructors,
+  listMyLessons, rejectBookingWithReason,
+} from '../../api/schoolAdminApi'
+import { errorMessage, formatDate, formatTimeRange } from '../../utils/format'
 
-const FILTERS = ['ALL', 'PENDING', 'ACCEPTED', 'REJECTED', 'CANCELLED', 'COMPLETED']
+const TABS = ['ALL', 'PENDING', 'ACCEPTED', 'REJECTED', 'CANCELLED', 'COMPLETED']
 
 function SchoolBookings() {
-  const { user } = useAuth()
-  const [bookings, setBookings] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [filter, setFilter] = useState('ALL')
+  const toast = useToast()
+  const [params] = useSearchParams()
+  const list = useListQuery(getMyBookings, { sort: 'lessonSlot.startTime,desc', initialFilters: { status: params.get('status') ?? 'ALL' } })
+  const summary = useAsync(getBookingSummary, [list.data])
+  const { data: lessons } = useAsync(() => listMyLessons({ size: 100, sort: 'title' }).then((p) => p.content), [], { initial: [] })
+  const { data: instructors } = useAsync(() => listMyInstructors({ size: 100, status: 'ACTIVE' }).then((p) => p.content), [], { initial: [] })
+  const [viewId, setViewId] = useState(null)
   const [rejecting, setRejecting] = useState(null)
-  const [rejectNote, setRejectNote] = useState('')
-  const [feedbackFor, setFeedbackFor] = useState(null)
-  const [feedbackForm, setFeedbackForm] = useState({ progressId: '', feedback: '' })
-  const [error, setError] = useState('')
+  const [reassign, setReassign] = useState(null)
+  const [newInstructor, setNewInstructor] = useState('')
+  const openReassign = (b) => { setReassign(b); setNewInstructor(b.instructorId ?? '') }
 
-  const load = async () => {
-    if (user?.schoolStatus !== 'APPROVED') {
-      setLoading(false)
-      return
-    }
-    setLoading(true)
-    const params = filter === 'ALL' ? {} : { status: filter }
-    const page = await getMyBookings(params)
-    setBookings((page.content ?? []).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)))
-    setLoading(false)
-  }
-
-  useEffect(() => {
-    load()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.schoolStatus, filter])
-
-  const handleAccept = async (id) => {
-    setError('')
+  const refresh = () => { list.reload(); summary.reload() }
+  const run = async (fn, message) => {
     try {
-      await acceptBooking(id)
-      load()
-    } catch (err) {
-      setError(err.response?.data?.error?.message ?? 'Could not accept booking.')
+      await fn()
+      toast.success(message)
+      refresh()
+      return true
+    } catch (e) {
+      toast.error(errorMessage(e))
+      return false
     }
   }
+  const started = (b) => new Date(b.slotStartTime) <= new Date()
+  const menuItems = (b, after) => [
+    { label: 'View details', icon: Eye, onClick: () => setViewId(b.id) },
+    { label: 'Accept', icon: Check, tone: 'success', hidden: b.status !== 'PENDING', onClick: () => run(() => acceptBooking(b.id), `Booking ${b.bookingRef} accepted`).then(after) },
+    { label: 'Reject', icon: X, tone: 'danger', hidden: b.status !== 'PENDING', onClick: () => setRejecting(b) },
+    { label: 'Mark completed', icon: CheckCheck, tone: 'info', hidden: b.status !== 'ACCEPTED' || !started(b),
+      onClick: () => run(() => completeBooking(b.id), `Booking ${b.bookingRef} completed`).then(after) },
+    { label: 'Change instructor', icon: UserCog, hidden: !['PENDING', 'ACCEPTED'].includes(b.status), onClick: () => openReassign(b) },
+  ]
 
-  const handleComplete = async (id) => {
-    setError('')
-    try {
-      await completeBooking(id)
-      load()
-    } catch (err) {
-      setError(err.response?.data?.error?.message ?? 'Could not complete booking.')
-    }
-  }
-
-  const submitReject = async (event) => {
-    event.preventDefault()
-    try {
-      await rejectBooking(rejecting, rejectNote)
-      setRejecting(null)
-      setRejectNote('')
-      load()
-    } catch (err) {
-      setError(err.response?.data?.error?.message ?? 'Could not reject booking.')
-    }
-  }
-
-  const submitFeedback = async (event) => {
-    event.preventDefault()
-    try {
-      await giveProgressFeedback(feedbackForm.progressId, feedbackForm.feedback)
-      setFeedbackFor(null)
-      setFeedbackForm({ progressId: '', feedback: '' })
-    } catch (err) {
-      setError(err.response?.data?.error?.message ?? 'Could not save feedback. Double-check the progress entry ID.')
-    }
-  }
+  const counts = summary.data ?? {}
+  const columns = [
+    { key: 'ref', header: 'Booking ID', render: (b) => <span className="strong">{b.bookingRef}</span> },
+    { key: 'surfer', header: 'Surfer', render: (b) => <div><div className="strong">{b.surferName}</div><div className="small muted">{b.surferCountry ?? ''}</div></div> },
+    { key: 'lesson', header: 'Lesson', render: (b) => b.lessonTitle },
+    { key: 'date', header: 'Date & Time', render: (b) => <span className="nowrap">{formatDate(b.slotStartTime)}<div className="small muted">{formatTimeRange(b.slotStartTime, b.slotEndTime)}</div></span> },
+    { key: 'participants', header: 'Participants', render: (b) => b.participants },
+    { key: 'instructor', header: 'Instructor', render: (b) => b.instructorName },
+    { key: 'status', header: 'Status', render: (b) => <StatusBadge status={b.status} /> },
+    { key: 'actions', header: 'Actions', align: 'right', render: (b) => (
+      <div className="cell-actions">
+        {b.status === 'PENDING' && <>
+          <button className="icon-btn sm" style={{ background: 'var(--av-green-bg)', color: 'var(--av-green)' }} title="Accept" aria-label="Accept"
+            onClick={() => run(() => acceptBooking(b.id), `Booking ${b.bookingRef} accepted`)}><Check size={15} /></button>
+          <button className="icon-btn sm danger" title="Reject" aria-label="Reject" onClick={() => setRejecting(b)}><X size={15} /></button>
+        </>}
+        <button className="icon-btn sm" title="View details" aria-label="View details" onClick={() => setViewId(b.id)}><Eye size={15} /></button>
+        <ActionMenu items={menuItems(b).slice(1)} />
+      </div>) },
+  ]
 
   return (
-    <DashboardLayout role="SCHOOL_ADMIN" title="Bookings">
-      <SchoolApprovalGate>
-        <div className="card">
-          <div style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
-            {FILTERS.map((f) => (
-              <button
-                key={f}
-                type="button"
-                className={f === filter ? 'btn btn-primary' : 'btn btn-secondary'}
-                onClick={() => setFilter(f)}
-              >
-                {f}
-              </button>
-            ))}
-          </div>
-
-          {error && <p className="error-text">{error}</p>}
-          {loading && <p>Loading...</p>}
-          {!loading && bookings.length === 0 && <p className="empty-state">No bookings found.</p>}
-
-          {!loading && bookings.length > 0 && (
-            <div style={{ overflowX: 'auto' }}>
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Lesson</th>
-                    <th>Date</th>
-                    <th>Participants</th>
-                    <th>Price</th>
-                    <th>Status</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {bookings.map((b) => (
-                    <tr key={b.id}>
-                      <td>{b.lessonTitle}</td>
-                      <td>{new Date(b.slotStartTime).toLocaleString()}</td>
-                      <td>{b.participants}</td>
-                      <td>{b.currency} {b.totalPrice}</td>
-                      <td>
-                        <span className={`status-badge status-${b.status.toLowerCase()}`}>{b.status}</span>
-                      </td>
-                      <td>
-                        <div className="row-actions">
-                          {b.status === 'PENDING' && (
-                            <>
-                              <button type="button" className="btn btn-primary" onClick={() => handleAccept(b.id)}>Accept</button>
-                              <button type="button" className="btn btn-danger" onClick={() => setRejecting(b.id)}>Reject</button>
-                            </>
-                          )}
-                          {b.status === 'ACCEPTED' && (
-                            <button type="button" className="btn btn-primary" onClick={() => handleComplete(b.id)}>Complete</button>
-                          )}
-                          {b.status === 'COMPLETED' && (
-                            <button type="button" className="btn btn-secondary" onClick={() => setFeedbackFor(b.id)}>Give Feedback</button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+    <AppLayout title="Bookings" subtitle="Review requests, confirm lessons and keep surfers in the loop.">
+      <StatusTabs value={list.filters.status} onChange={(v) => list.setFilter('status', v)}
+        tabs={TABS.map((t) => ({ value: t, label: t === 'ALL' ? 'All' : t.charAt(0) + t.slice(1).toLowerCase(), count: counts[t] }))} />
+      <div className="card flush">
+        <div style={{ padding: 16 }} className="toolbar">
+          <SearchInput value={list.q} onChange={list.setQ} placeholder="Search surfer name or booking ID…" />
+          <FilterBar values={list.filters} onChange={list.setFilter}
+            onReset={() => { list.resetFilters(); list.setFilter('status', list.filters.status) }} filters={[
+              { key: 'from', type: 'date', label: 'From date' },
+              { key: 'to', type: 'date', label: 'To date' },
+              { key: 'lessonId', label: 'All lessons', options: lessons.map((l) => ({ value: l.id, label: l.title })) },
+            ]} />
         </div>
+        <DataTable columns={columns} rows={list.rows} loading={list.loading} onRowClick={(b) => setViewId(b.id)}
+          empty={<EmptyState title="No bookings found" message="Bookings that match these filters will appear here." />} />
+        <Pagination page={list.page} size={list.size} total={list.total} onPage={list.setPage} />
+      </div>
 
-        {rejecting && (
-          <div className="modal-overlay" onClick={() => setRejecting(null)}>
-            <div className="modal-box" onClick={(e) => e.stopPropagation()}>
-              <h2 className="card-title">Reject Booking</h2>
-              <form onSubmit={submitReject}>
-                <div className="form-group">
-                  <label className="form-label" htmlFor="rejectNote">Reason for the surfer</label>
-                  <textarea id="rejectNote" className="form-input" rows={3} value={rejectNote} onChange={(e) => setRejectNote(e.target.value)} required />
-                </div>
-                <div style={{ display: 'flex', gap: 10 }}>
-                  <button type="submit" className="btn btn-danger">Reject Booking</button>
-                  <button type="button" className="btn btn-secondary" onClick={() => setRejecting(null)}>Cancel</button>
-                </div>
-              </form>
-            </div>
-          </div>
-        )}
-
-        {feedbackFor && (
-          <div className="modal-overlay" onClick={() => setFeedbackFor(null)}>
-            <div className="modal-box" onClick={(e) => e.stopPropagation()}>
-              <h2 className="card-title">Give Progress Feedback</h2>
-              <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 12 }}>
-                The API doesn&apos;t yet expose a lookup from booking to progress entry — ask the surfer for their
-                progress entry ID (visible on their Progress page) or check it in the database.
-              </p>
-              <form onSubmit={submitFeedback}>
-                <div className="form-group">
-                  <label className="form-label" htmlFor="progressId">Progress Entry ID</label>
-                  <input
-                    id="progressId"
-                    type="number"
-                    className="form-input"
-                    value={feedbackForm.progressId}
-                    onChange={(e) => setFeedbackForm((f) => ({ ...f, progressId: e.target.value }))}
-                    required
-                  />
-                </div>
-                <div className="form-group">
-                  <label className="form-label" htmlFor="feedback">Feedback</label>
-                  <textarea
-                    id="feedback"
-                    className="form-input"
-                    rows={3}
-                    value={feedbackForm.feedback}
-                    onChange={(e) => setFeedbackForm((f) => ({ ...f, feedback: e.target.value }))}
-                    required
-                  />
-                </div>
-                {error && <p className="error-text">{error}</p>}
-                <div style={{ display: 'flex', gap: 10 }}>
-                  <button type="submit" className="btn btn-primary">Save Feedback</button>
-                  <button type="button" className="btn btn-secondary" onClick={() => setFeedbackFor(null)}>Cancel</button>
-                </div>
-              </form>
-            </div>
-          </div>
-        )}
-      </SchoolApprovalGate>
-    </DashboardLayout>
+      <BookingDetails bookingId={viewId} load={getBooking} onClose={() => setViewId(null)}
+        actions={(b, reload) => {
+          const after = (ok) => ok && reload()
+          return menuItems(b, after).slice(1).filter((i) => !i.hidden).map((i) => (
+            <button key={i.label} className={`btn btn-sm ${i.tone === 'danger' ? 'btn-danger' : i.tone === 'success' ? 'btn-success' : 'btn-secondary'}`} onClick={i.onClick}>
+              <i.icon size={14} /> {i.label}
+            </button>))
+        }} />
+      <ConfirmDialog open={!!rejecting} title={`Reject booking ${rejecting?.bookingRef ?? ''}?`} confirmLabel="Reject booking" reason="required"
+        reasonLabel="Reason for the surfer" message="The surfer will be notified with your reason."
+        onClose={() => setRejecting(null)} onConfirm={async (reason) => {
+          await rejectBookingWithReason(rejecting?.id, reason)
+          toast.success(`Booking ${rejecting?.bookingRef} rejected`)
+          setViewId(null)
+          refresh()
+        }} />
+      <Modal open={!!reassign} title="Change instructor" size="sm" onClose={() => setReassign(null)} footer={<>
+        <button className="btn btn-ghost" onClick={() => setReassign(null)}>Cancel</button>
+        <button className="btn btn-primary" disabled={!newInstructor} onClick={async () => {
+          if (await run(() => changeBookingInstructor(reassign?.id, Number(newInstructor)), 'Instructor updated')) { setReassign(null); setViewId(null) }
+        }}>Save</button></>}>
+        <Field label={`Instructor for ${reassign?.bookingRef ?? ''}`}>
+          <Select value={newInstructor} onChange={(e) => setNewInstructor(e.target.value)} options={instructors.map((i) => ({ value: i.id, label: i.name }))} />
+        </Field>
+      </Modal>
+    </AppLayout>
   )
 }
 

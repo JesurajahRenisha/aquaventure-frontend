@@ -45,3 +45,17 @@ export const giveProgressFeedback = (progressId, feedback) =>
   apiClient.patch(`/school/me/progress/${progressId}/feedback`, { feedback }).then((r) => r.data)
 
 export const getDashboard = () => apiClient.get('/school/me/dashboard').then((r) => r.data)
+
+// ---- Provider portal additions ----
+export const getProviderDashboard = (range = 'weekly') =>
+  apiClient.get('/school/me/dashboard', { params: { range } }).then((r) => r.data)
+export const getLessonSummary = () => apiClient.get('/school/me/lessons/summary').then((r) => r.data)
+export const getSlotSummary = () => apiClient.get('/school/me/slots/summary').then((r) => r.data)
+export const getInstructorSummary = () => apiClient.get('/school/me/instructors/summary').then((r) => r.data)
+export const getEquipmentSummary = () => apiClient.get('/school/me/equipment/summary').then((r) => r.data)
+export const getBookingSummary = () => apiClient.get('/school/me/bookings/summary').then((r) => r.data)
+export const getBooking = (id) => apiClient.get(`/school/me/bookings/${id}`).then((r) => r.data)
+export const rejectBookingWithReason = (id, reason) =>
+  apiClient.patch(`/school/me/bookings/${id}/reject`, { reason }).then((r) => r.data)
+export const changeBookingInstructor = (id, instructorId) =>
+  apiClient.patch(`/school/me/bookings/${id}/instructor`, { instructorId }).then((r) => r.data)

@@ -1,191 +1,148 @@
 import { useEffect, useState } from 'react'
-import DashboardLayout from '../../layouts/DashboardLayout'
-import SchoolApprovalGate from '../../components/SchoolApprovalGate'
-import { useAuth } from '../../context/AuthContext'
-import { listMyEquipment, createEquipment, updateEquipment, deleteEquipment } from '../../api/schoolAdminApi'
+import { Box, CheckCircle2, Eye, Pencil, Plus, Trash2, Wrench, Activity } from 'lucide-react'
+import {
+  AppLayout, ConfirmDialog, DataTable, EmptyState, Field, FilterBar, Img, ImageUpload, Input, Modal, Pagination, SearchInput,
+  Select, StatCard, StatusBadge, Textarea, useToast,
+} from '../../components/ui'
+import useAsync from '../../hooks/useAsync'
+import useListQuery from '../../hooks/useListQuery'
+import { createEquipment, deleteEquipment, getEquipmentSummary, listMyEquipment, updateEquipment } from '../../api/schoolAdminApi'
+import { errorMessage, fieldErrors, formatMoney } from '../../utils/format'
+import { EQUIPMENT_STATUS_OPTIONS, EQUIPMENT_TYPE_OPTIONS } from '../../constants'
 
-const EQUIPMENT_TYPES = ['SURFBOARD', 'SOFTBOARD', 'WETSUIT', 'LEASH', 'RASH_GUARD']
+const typeLabel = (t) => EQUIPMENT_TYPE_OPTIONS.find((o) => o.value === t)?.label ?? t
+const EMPTY = { name: '', type: 'SURFBOARD', size: '', totalQuantity: 1, availableQuantity: 1, condition: 'Good', description: '',
+  imageUrl: '', status: 'AVAILABLE', rentalPricePerHour: '', rentalPricePerDay: '' }
 
-const EMPTY_FORM = { type: 'SURFBOARD', name: '', size: '', totalQuantity: '', rentalPricePerHour: '', rentalPricePerDay: '', available: true }
-
-function SchoolEquipment() {
-  const { user } = useAuth()
-  const [equipment, setEquipment] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [editing, setEditing] = useState(null)
-  const [form, setForm] = useState(EMPTY_FORM)
-  const [error, setError] = useState('')
-
-  const load = async () => {
-    if (user?.schoolStatus !== 'APPROVED') {
-      setLoading(false)
-      return
-    }
-    setLoading(true)
-    const page = await listMyEquipment()
-    setEquipment(page.content ?? [])
-    setLoading(false)
-  }
-
+function EquipmentForm({ open, item, onClose, onSaved }) {
+  const toast = useToast()
+  const [form, setForm] = useState(EMPTY)
+  const [errors, setErrors] = useState({})
+  const [busy, setBusy] = useState(false)
   useEffect(() => {
-    load()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.schoolStatus])
-
-  const openCreate = () => {
-    setEditing('new')
-    setForm(EMPTY_FORM)
-    setError('')
-  }
-
-  const openEdit = (item) => {
-    setEditing(item.id)
-    setForm({
-      type: item.type,
-      name: item.name,
-      size: item.size ?? '',
-      totalQuantity: item.totalQuantity,
-      rentalPricePerHour: item.rentalPricePerHour,
-      rentalPricePerDay: item.rentalPricePerDay,
-      available: item.available,
-    })
-    setError('')
-  }
-
-  const closeModal = () => setEditing(null)
-
-  const handleSubmit = async (event) => {
-    event.preventDefault()
-    setError('')
-    const payload = {
-      type: form.type,
-      name: form.name,
-      size: form.size || null,
-      totalQuantity: Number(form.totalQuantity),
-      rentalPricePerHour: Number(form.rentalPricePerHour),
-      rentalPricePerDay: Number(form.rentalPricePerDay),
-      available: form.available,
+    if (open) {
+      setErrors({})
+      setForm(item ? { ...EMPTY, ...Object.fromEntries(Object.entries(item).map(([k, v]) => [k, v ?? ''])) } : EMPTY)
     }
+  }, [open, item])
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e?.target ? e.target.value : e }))
+
+  const save = async () => {
+    const errs = {}
+    if (!form.name.trim()) errs.name = 'Name is required'
+    if (!(Number(form.totalQuantity) >= 0)) errs.totalQuantity = 'Enter a quantity'
+    if (Number(form.availableQuantity) > Number(form.totalQuantity)) errs.availableQuantity = 'Cannot exceed the total quantity'
+    setErrors(errs)
+    if (Object.keys(errs).length) return
+    setBusy(true)
+    const num = (v) => (v === '' || v === null ? null : Number(v))
+    const payload = { ...form, totalQuantity: Number(form.totalQuantity), availableQuantity: num(form.availableQuantity),
+      rentalPricePerHour: num(form.rentalPricePerHour), rentalPricePerDay: num(form.rentalPricePerDay),
+      imageUrl: form.imageUrl || null, available: form.status !== 'MAINTENANCE' }
     try {
-      if (editing === 'new') {
-        await createEquipment(payload)
-      } else {
-        await updateEquipment(editing, payload)
-      }
-      closeModal()
-      load()
-    } catch (err) {
-      setError(err.response?.data?.error?.message ?? 'Could not save equipment.')
+      await (item ? updateEquipment(item.id, payload) : createEquipment(payload))
+      toast.success(item ? 'Equipment updated' : 'Equipment added')
+      onSaved()
+      onClose()
+    } catch (e) {
+      setErrors(fieldErrors(e))
+      toast.error(errorMessage(e))
+    } finally {
+      setBusy(false)
     }
-  }
-
-  const handleDelete = async (id) => {
-    if (!window.confirm('Remove this equipment?')) return
-    await deleteEquipment(id)
-    load()
   }
 
   return (
-    <DashboardLayout role="SCHOOL_ADMIN" title="Equipment">
-      <SchoolApprovalGate>
-        <div className="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-            <h2 className="card-title" style={{ marginBottom: 0 }}>My Equipment</h2>
-            <button type="button" className="btn btn-primary" onClick={openCreate}>+ Add Equipment</button>
-          </div>
-
-          {loading && <p>Loading...</p>}
-          {!loading && equipment.length === 0 && <p className="empty-state">No equipment added yet.</p>}
-
-          {!loading && equipment.length > 0 && (
-            <div style={{ overflowX: 'auto' }}>
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Item</th>
-                    <th>Type</th>
-                    <th>Quantity</th>
-                    <th>Pricing</th>
-                    <th>Status</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {equipment.map((e) => (
-                    <tr key={e.id}>
-                      <td>{e.name}</td>
-                      <td>{e.type}</td>
-                      <td>{e.totalQuantity}</td>
-                      <td>${e.rentalPricePerHour}/hr &middot; ${e.rentalPricePerDay}/day</td>
-                      <td>
-                        <span className={`status-badge status-${e.available ? 'active' : 'inactive'}`}>
-                          {e.available ? 'Available' : 'Unavailable'}
-                        </span>
-                      </td>
-                      <td>
-                        <div className="row-actions">
-                          <button type="button" className="btn btn-secondary" onClick={() => openEdit(e)}>Edit</button>
-                          <button type="button" className="btn btn-danger" onClick={() => handleDelete(e.id)}>Remove</button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+    <Modal open={open} onClose={onClose} size="lg" title={item ? 'Edit Equipment' : 'Add Equipment'} footer={<>
+      <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
+      <button className="btn btn-primary" onClick={save} disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
+    </>}>
+      <div className="form-grid">
+        <Field label="Name" error={errors.name}><Input value={form.name} onChange={set('name')} placeholder="e.g. Soft-top Surfboard 8'0" /></Field>
+        <Field label="Type"><Select value={form.type} onChange={set('type')} options={EQUIPMENT_TYPE_OPTIONS} /></Field>
+        <Field label="Total quantity" error={errors.totalQuantity}><Input type="number" min="0" value={form.totalQuantity} onChange={set('totalQuantity')} /></Field>
+        <Field label="Available quantity" error={errors.availableQuantity}><Input type="number" min="0" value={form.availableQuantity} onChange={set('availableQuantity')} /></Field>
+        <Field label="Status"><Select value={form.status} onChange={set('status')} options={EQUIPMENT_STATUS_OPTIONS} /></Field>
+        <Field label="Condition" optional><Input value={form.condition} onChange={set('condition')} placeholder="New, Good, Fair…" /></Field>
+        <Field label="Size" optional><Input value={form.size} onChange={set('size')} placeholder="e.g. 8'0, M, 3/2 mm" /></Field>
+        <div className="grid-2" style={{ gap: 12 }}>
+          <Field label="Rental / hour (LKR)" optional><Input type="number" min="0" value={form.rentalPricePerHour} onChange={set('rentalPricePerHour')} /></Field>
+          <Field label="Rental / day (LKR)" optional><Input type="number" min="0" value={form.rentalPricePerDay} onChange={set('rentalPricePerDay')} /></Field>
         </div>
+        <Field label="Description" optional className="span-2"><Textarea value={form.description} onChange={set('description')} maxLength={2000} /></Field>
+        <Field label="Image" optional><ImageUpload value={form.imageUrl} onChange={set('imageUrl')} category="equipment" /></Field>
+      </div>
+    </Modal>
+  )
+}
 
-        {editing && (
-          <div className="modal-overlay" onClick={closeModal}>
-            <div className="modal-box" onClick={(ev) => ev.stopPropagation()}>
-              <h2 className="card-title">{editing === 'new' ? 'Add Equipment' : 'Edit Equipment'}</h2>
-              <form onSubmit={handleSubmit}>
-                <div className="form-group">
-                  <label className="form-label" htmlFor="type">Type</label>
-                  <select id="type" className="form-select" value={form.type} onChange={(ev) => setForm((f) => ({ ...f, type: ev.target.value }))}>
-                    {EQUIPMENT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-                  </select>
-                </div>
-                <div className="form-group">
-                  <label className="form-label" htmlFor="name">Item Name</label>
-                  <input id="name" className="form-input" value={form.name} onChange={(ev) => setForm((f) => ({ ...f, name: ev.target.value }))} required />
-                </div>
-                <div className="form-group">
-                  <label className="form-label" htmlFor="size">Size</label>
-                  <input id="size" className="form-input" value={form.size} onChange={(ev) => setForm((f) => ({ ...f, size: ev.target.value }))} />
-                </div>
-                <div className="form-group">
-                  <label className="form-label" htmlFor="totalQuantity">Total Quantity</label>
-                  <input id="totalQuantity" type="number" min="0" className="form-input" value={form.totalQuantity} onChange={(ev) => setForm((f) => ({ ...f, totalQuantity: ev.target.value }))} required />
-                </div>
-                <div className="grid-2">
-                  <div className="form-group">
-                    <label className="form-label" htmlFor="rentalPricePerHour">Price / Hour</label>
-                    <input id="rentalPricePerHour" type="number" min="0" step="0.01" className="form-input" value={form.rentalPricePerHour} onChange={(ev) => setForm((f) => ({ ...f, rentalPricePerHour: ev.target.value }))} required />
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label" htmlFor="rentalPricePerDay">Price / Day</label>
-                    <input id="rentalPricePerDay" type="number" min="0" step="0.01" className="form-input" value={form.rentalPricePerDay} onChange={(ev) => setForm((f) => ({ ...f, rentalPricePerDay: ev.target.value }))} required />
-                  </div>
-                </div>
-                <div className="form-group">
-                  <label className="form-label" htmlFor="available">
-                    <input id="available" type="checkbox" checked={form.available} onChange={(ev) => setForm((f) => ({ ...f, available: ev.target.checked }))} style={{ marginRight: 8 }} />
-                    Currently available
-                  </label>
-                </div>
-                {error && <p className="error-text">{error}</p>}
-                <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
-                  <button type="submit" className="btn btn-primary">Save</button>
-                  <button type="button" className="btn btn-secondary" onClick={closeModal}>Cancel</button>
-                </div>
-              </form>
-            </div>
+function SchoolEquipment() {
+  const toast = useToast()
+  const list = useListQuery(listMyEquipment, { sort: 'name,asc' })
+  const summary = useAsync(getEquipmentSummary, [list.data])
+  const [formOpen, setFormOpen] = useState(false)
+  const [editing, setEditing] = useState(null)
+  const [viewing, setViewing] = useState(null)
+  const [deleting, setDeleting] = useState(null)
+  const s = summary.data
+
+  const columns = [
+    { key: 'name', header: 'Equipment', render: (e) => (
+      <div className="cell-media"><Img src={e.imageUrl} className="thumb" /><div><div className="strong">{e.name}</div><div className="small muted">{e.size || e.condition || ''}</div></div></div>) },
+    { key: 'type', header: 'Type', render: (e) => typeLabel(e.type) },
+    { key: 'qty', header: 'Quantity', render: (e) => <span><b>{e.availableQuantity}</b> / {e.totalQuantity} available</span> },
+    { key: 'status', header: 'Status', render: (e) => <StatusBadge status={e.status} /> },
+    { key: 'actions', header: '', align: 'right', render: (e) => (
+      <div className="cell-actions">
+        <button className="icon-btn sm" title="View" aria-label="View" onClick={() => setViewing(e)}><Eye size={15} /></button>
+        <button className="icon-btn sm" title="Edit" aria-label="Edit" onClick={() => { setEditing(e); setFormOpen(true) }}><Pencil size={15} /></button>
+        <button className="icon-btn sm danger" title="Delete" aria-label="Delete" onClick={() => setDeleting(e)}><Trash2 size={15} /></button>
+      </div>) },
+  ]
+
+  return (
+    <AppLayout title="Equipment" subtitle="Boards, wetsuits and safety gear for your lessons and rentals."
+      actions={<button className="btn btn-primary" onClick={() => { setEditing(null); setFormOpen(true) }}><Plus size={16} /> Add Equipment</button>}>
+      <div className="stat-grid">
+        <StatCard icon={Box} label="Total Equipment" value={s?.totalEquipment} trendLabel={s ? `${s.totalUnits} units` : null} />
+        <StatCard icon={CheckCircle2} label="Available" value={s?.available} tone="green" />
+        <StatCard icon={Activity} label="In Use" value={s?.inUse} tone="amber" />
+        <StatCard icon={Wrench} label="Maintenance" value={s?.maintenance} tone="purple" />
+      </div>
+      <div className="card flush">
+        <div style={{ padding: 16 }} className="toolbar">
+          <SearchInput value={list.q} onChange={list.setQ} placeholder="Search equipment by name…" />
+          <FilterBar values={list.filters} onChange={list.setFilter} onReset={list.resetFilters} filters={[
+            { key: 'type', label: 'All types', options: EQUIPMENT_TYPE_OPTIONS },
+            { key: 'status', label: 'All statuses', options: EQUIPMENT_STATUS_OPTIONS },
+          ]} />
+        </div>
+        <DataTable columns={columns} rows={list.rows} loading={list.loading}
+          empty={<EmptyState icon={Box} title="No equipment found" message="Add the boards and gear you provide to surfers." />} />
+        <Pagination page={list.page} size={list.size} total={list.total} onPage={list.setPage} />
+      </div>
+      <EquipmentForm open={formOpen} item={editing} onClose={() => setFormOpen(false)} onSaved={list.reload} />
+      <Modal open={!!viewing} title={viewing?.name} onClose={() => setViewing(null)}
+        footer={<button className="btn btn-primary" onClick={() => { setEditing(viewing); setViewing(null); setFormOpen(true) }}><Pencil size={14} /> Edit</button>}>
+        {viewing && (
+          <div className="stack">
+            <Img src={viewing?.imageUrl} style={{ height: 220, borderRadius: 12, objectFit: 'contain', background: '#fff' }} />
+            <dl className="kv">
+              <dt>Type</dt><dd>{typeLabel(viewing?.type)}</dd>
+              <dt>Status</dt><dd><StatusBadge status={viewing?.status} /></dd>
+              <dt>Quantity</dt><dd>{viewing?.availableQuantity} of {viewing?.totalQuantity} available</dd>
+              <dt>Condition</dt><dd>{viewing?.condition || '—'}</dd>
+              <dt>Size</dt><dd>{viewing?.size || '—'}</dd>
+              <dt>Rental</dt><dd>{viewing?.rentalPricePerHour ? `${formatMoney(viewing?.rentalPricePerHour)} / hour` : '—'}{viewing?.rentalPricePerDay ? ` · ${formatMoney(viewing?.rentalPricePerDay)} / day` : ''}</dd>
+            </dl>
+            {viewing?.description && <p className="muted" style={{ margin: 0 }}>{viewing?.description}</p>}
           </div>
         )}
-      </SchoolApprovalGate>
-    </DashboardLayout>
+      </Modal>
+      <ConfirmDialog open={!!deleting} title="Delete equipment?" confirmLabel="Delete"
+        message={`"${deleting?.name}" will be permanently removed.`}
+        onClose={() => setDeleting(null)} onConfirm={async () => { await deleteEquipment(deleting?.id); toast.success('Equipment deleted'); list.reload() }} />
+    </AppLayout>
   )
 }
 
