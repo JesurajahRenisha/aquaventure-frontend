@@ -77,7 +77,18 @@ img { max-width: 100%; }
 .av-nav a:hover, .av-nav button:hover { background: rgba(255,255,255,0.07); color: #fff; }
 .av-nav a.active { background: var(--av-blue); color: #fff; box-shadow: 0 6px 16px rgba(26,115,232,0.35); }
 .av-nav svg { flex-shrink: 0; }
-.av-logout { flex: 0 0 auto; padding: 12px 12px 140px; overflow: visible; }
+.av-logout { flex: 0 0 auto; padding: 14px 16px 28px; overflow: visible; }
+/* Logout: a distinct, contained button pinned at the bottom of the sidebar, readable over the sidebar art */
+.av-nav button.logout-btn, .sch-nav button.logout-btn {
+  gap: 12px; padding: 10px 14px; border-radius: 12px; color: #fff; font-weight: 600;
+  background: rgba(11,31,58,0.72); border: 1px solid rgba(255,255,255,0.16); backdrop-filter: blur(6px);
+  box-shadow: 0 6px 18px rgba(0,0,0,0.25); transition: background .15s, border-color .15s, color .15s;
+}
+.logout-btn .ico { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 9px;
+  background: rgba(234,67,53,0.18); color: #ff8a80; transition: background .15s, color .15s; }
+.av-nav button.logout-btn:hover, .sch-nav button.logout-btn:hover { background: rgba(217,48,37,0.9); border-color: rgba(255,255,255,0.3); color: #fff; }
+.logout-btn:hover .ico { background: rgba(255,255,255,0.2); color: #fff; }
+.logout-btn:focus-visible { outline: 2px solid var(--av-sky); outline-offset: 2px; }
 
 .av-main { flex: 1; margin-left: var(--sidebar-w); min-width: 0; display: flex; flex-direction: column; }
 .av-topbar {
@@ -88,7 +99,7 @@ img { max-width: 100%; }
 .av-topbar h1 { font-size: 22px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .av-topbar p { margin: 2px 0 0; color: var(--av-muted); font-size: 13px; }
 .av-topbar .actions { display: flex; align-items: center; gap: 10px; }
-.av-content { padding: 24px; display: flex; flex-direction: column; gap: 24px; max-width: 1480px; width: 100%; }
+.av-content { padding: 24px; display: flex; flex-direction: column; gap: 24px; width: 100%; min-width: 0; }
 .icon-btn.av-hamburger { display: none; }
 .av-backdrop { display: none; }
 
@@ -332,6 +343,8 @@ table.av-table { width: 100%; border-collapse: collapse; min-width: 720px; }
 .media-card .body { padding: 16px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
 .media-card .foot { padding: 0 16px 16px; display: flex; gap: 8px; }
 .media-card.selected { outline: 2px solid var(--av-blue); }
+.school-logo { position: relative; z-index: 2; width: 60px; height: 60px; border-radius: 50%; border: 3px solid #fff;
+  object-fit: cover; background: #fff; flex-shrink: 0; box-shadow: 0 4px 12px rgba(16,42,80,0.22); }
 .leaflet-container { font-family: var(--av-font); }
 /* filters keep their natural width (declared after the generic input rule on purpose) */
 .filter-bar select, .filter-bar input { width: auto; min-width: 140px; }

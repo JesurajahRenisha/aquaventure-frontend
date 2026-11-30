@@ -76,7 +76,7 @@ export default function SchoolShell({ title, subtitle, actions, children }) {
             </NavLink>
           ))}
           <div className="sch-divider" />
-          <button type="button" onClick={() => setConfirmLogout(true)}><LogOut size={21} /> Logout</button>
+          <button type="button" className="logout-btn" onClick={() => setConfirmLogout(true)}><span className="ico"><LogOut size={18} /></span> Logout</button>
         </nav>
       </aside>
 

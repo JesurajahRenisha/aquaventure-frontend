@@ -100,7 +100,7 @@ function PortalLayout({ title, subtitle, actions, art, children }) {
           ))}
         </nav>
         <div className="av-nav av-logout">
-          <button onClick={() => setConfirmLogout(true)}><LogOut size={18} /> Logout</button>
+          <button className="logout-btn" onClick={() => setConfirmLogout(true)}><span className="ico"><LogOut size={17} /></span> Logout</button>
         </div>
       </aside>
 
