@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { ChevronLeft, ChevronRight, MoreHorizontal, RotateCcw, Search } from 'lucide-react'
 import { EmptyState, Skeleton } from './Primitives'
 
@@ -95,30 +96,58 @@ export function FilterBar({ filters, values, onChange, onReset }) {
 /** "..." dropdown. items: [{ label, icon: Icon, onClick, tone: 'danger'|'success'|..., hidden, divider }] */
 export function ActionMenu({ items, label = 'More actions', trigger }) {
   const [open, setOpen] = useState(false)
+  const [pos, setPos] = useState(null)
   const ref = useRef(null)
+  const menuRef = useRef(null)
   useEffect(() => {
-    const close = (e) => ref.current && !ref.current.contains(e.target) && setOpen(false)
+    const close = (e) => {
+      if (ref.current?.contains(e.target) || menuRef.current?.contains(e.target)) return
+      setOpen(false)
+    }
     document.addEventListener('mousedown', close)
     return () => document.removeEventListener('mousedown', close)
   }, [])
+  // The menu is portalled to <body> with fixed positioning so it is never clipped by
+  // scrolling/overflow containers (e.g. .table-wrap). Flip upward when there is no room below.
+  useLayoutEffect(() => {
+    if (!open) return
+    const place = () => {
+      const t = ref.current?.getBoundingClientRect()
+      const m = menuRef.current
+      if (!t || !m) return
+      const mh = m.offsetHeight, mw = m.offsetWidth
+      const below = t.bottom + 6 + mh <= window.innerHeight - 8
+      const top = below ? t.bottom + 6 : Math.max(8, t.top - 6 - mh)
+      const left = Math.min(Math.max(8, t.right - mw), window.innerWidth - mw - 8)
+      setPos({ top, left })
+    }
+    place()
+    const onMove = () => setOpen(false)
+    window.addEventListener('resize', place)
+    window.addEventListener('scroll', onMove, true)
+    return () => { window.removeEventListener('resize', place); window.removeEventListener('scroll', onMove, true) }
+  }, [open])
   const visible = items.filter((i) => !i.hidden)
   if (!visible.length) return null
   const colors = { danger: 'var(--av-red)', success: 'var(--av-green)', warn: 'var(--av-amber)', info: 'var(--av-blue)', purple: 'var(--av-purple)' }
+  const toggle = () => { setPos(null); setOpen((o) => !o) }
   return (
-    <div style={{ position: 'relative' }} ref={ref}>
-      {trigger ? <span onClick={() => setOpen((o) => !o)}>{trigger}</span> : (
-        <button className="icon-btn sm" onClick={() => setOpen((o) => !o)} aria-label={label} title={label} aria-expanded={open}>
+    <div style={{ position: 'relative', display: 'inline-block' }} ref={ref}>
+      {trigger ? <span onClick={toggle}>{trigger}</span> : (
+        <button className="icon-btn sm" onClick={toggle} aria-label={label} title={label} aria-expanded={open}>
           <MoreHorizontal size={16} />
         </button>
       )}
-      {open && (
-        <div className="menu" role="menu">
+      {open && createPortal(
+        <div ref={menuRef} className="menu" role="menu"
+          style={{ position: 'fixed', top: pos?.top ?? 0, left: pos?.left ?? 0, right: 'auto', zIndex: 1000, visibility: pos ? 'visible' : 'hidden' }}>
           {visible.map((item, i) => item.divider ? <div key={i} className="sep" /> : (
             <button key={item.label} role="menuitem" onClick={() => { setOpen(false); item.onClick?.() }} style={{ color: colors[item.tone] }}>
               {item.icon && <item.icon size={16} />} {item.label}
             </button>
           ))}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   )

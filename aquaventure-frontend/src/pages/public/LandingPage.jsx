@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import '../../styles/shared.css'
 import './LandingPage.css'
 import { listLocations, getConditions } from '../../api/locationsApi'
+import heroVideo from '../../assets/hero-surf.mp4'
+import heroPoster from '../../assets/hero-surf-poster.jpg'
 
 function conditionLabel(today) {
   if (!today) return null
@@ -62,6 +64,8 @@ function LandingPage() {
       </nav>
 
       <section id="home" className="landing-hero">
+        <video className="hero-video" src={heroVideo} poster={heroPoster} autoPlay muted loop playsInline preload="auto" aria-hidden="true" />
+        <div className="hero-video-overlay" aria-hidden="true" />
         <div className="landing-hero-left">
           <span className="hero-badge">$ Smart Surfing, Safe Surfing</span>
           <h1>
