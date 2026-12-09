@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
 import { GraduationCap, Mail, Pencil, Phone, Plus, Trash2, UserCheck, UserX } from 'lucide-react'
 import {
-  AppLayout, Avatar, ChipSelect, ConfirmDialog, DataTable, EmptyState, Field, FilterBar, ImageUpload, Input, Modal, Pagination,
+  AppLayout, Avatar, ChipSelect, ConfirmDialog, DataTable, EmptyState, Field, FilterBar, ImageUpload, Input, Modal, Pagination, PhoneInput,
   SearchInput, Select, StatCard, StatusBadge, TagInput, Textarea, useToast,
 } from '../../components/ui'
 import useAsync from '../../hooks/useAsync'
 import useListQuery from '../../hooks/useListQuery'
 import { createInstructor, deleteInstructor, getInstructorSummary, listMyInstructors, updateInstructor } from '../../api/schoolAdminApi'
 import { errorMessage, fieldErrors, label } from '../../utils/format'
+import { PHONE_PLACEHOLDER, phoneError } from '../../utils/phone'
 import { CERTIFICATIONS, INSTRUCTOR_STATUS_OPTIONS, LANGUAGES, SKILL_LEVELS, SKILL_OPTIONS } from '../../constants'
 
 const EMPTY = { name: '', phone: '', email: '', experienceYears: '', skillLevelsTaught: ['BEGINNER'], languages: ['English'],
@@ -31,7 +32,7 @@ function InstructorForm({ open, instructor, onClose, onSaved }) {
     const errs = {}
     if (!form.name.trim()) errs.name = 'Full name is required'
     if (form.email && !/^\S+@\S+\.\S+$/.test(form.email)) errs.email = 'Enter a valid email address'
-    if (form.phone && !/^[+\d][\d\s-]{6,}$/.test(form.phone)) errs.phone = 'Enter a valid phone number'
+    if (phoneError(form.phone)) errs.phone = phoneError(form.phone)
     if (form.experienceYears !== '' && (Number(form.experienceYears) < 0 || Number(form.experienceYears) > 60)) errs.experienceYears = 'Between 0 and 60 years'
     if (!form.skillLevelsTaught.length) errs.skillLevelsTaught = 'Choose at least one skill level'
     setErrors(errs)
@@ -59,7 +60,7 @@ function InstructorForm({ open, instructor, onClose, onSaved }) {
     </>}>
       <div className="form-grid">
         <Field label="Full Name" error={errors.name}><Input value={form.name} onChange={set('name')} /></Field>
-        <Field label="Phone Number" error={errors.phone}><Input value={form.phone ?? ''} onChange={set('phone')} placeholder="+94 77 123 4567" /></Field>
+        <Field label="Phone Number" error={errors.phone}><PhoneInput value={form.phone ?? ''} onChange={set('phone')} placeholder={PHONE_PLACEHOLDER} /></Field>
         <Field label="Email Address" error={errors.email}><Input type="email" value={form.email ?? ''} onChange={set('email')} /></Field>
         <Field label="Years of Experience" error={errors.experienceYears}><Input type="number" min="0" value={form.experienceYears} onChange={set('experienceYears')} /></Field>
         <Field label="Skill Levels" error={errors.skillLevelsTaught} className="span-2"><ChipSelect options={SKILL_OPTIONS} value={form.skillLevelsTaught} onChange={set('skillLevelsTaught')} /></Field>

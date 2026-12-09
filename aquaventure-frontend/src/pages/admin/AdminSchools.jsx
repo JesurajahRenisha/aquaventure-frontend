@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import {
   ActionMenu, AppLayout, AsyncBlock, ChipSelect, ConfirmDialog, DataTable, Drawer, EmptyState, Field, FilterBar, Img, ImageUpload,
-  Input, Modal, Pagination, SearchInput, Select, StatCard, StatusBadge, StatusTabs, Textarea, useToast,
+  Input, Modal, Pagination, PhoneInput, SearchInput, Select, StatCard, StatusBadge, StatusTabs, Textarea, useToast,
 } from '../../components/ui'
 import useAsync from '../../hooks/useAsync'
 import useListQuery from '../../hooks/useListQuery'
@@ -15,6 +15,7 @@ import {
 } from '../../api/adminApi'
 import { listLocations } from '../../api/locationsApi'
 import { errorMessage, fieldErrors, formatDate, formatDateTime, formatTime, label } from '../../utils/format'
+import { phoneError } from '../../utils/phone'
 import { REGIONS, SCHOOL_CATEGORY_OPTIONS } from '../../constants'
 
 const TABS = ['ALL', 'PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED']
@@ -43,6 +44,7 @@ function SchoolForm({ open, school, onClose, onSaved }) {
   const save = async () => {
     const errs = {}
     if (!form.name.trim()) errs.name = 'School name is required'
+    if (phoneError(form.contactPhone)) errs.contactPhone = phoneError(form.contactPhone)
     if (!school) {
       if (!form.ownerFirstname.trim()) errs.ownerFirstname = 'Required'
       if (!/^\S+@\S+\.\S+$/.test(form.ownerEmail)) errs.ownerEmail = 'Enter a valid email'
@@ -83,7 +85,7 @@ function SchoolForm({ open, school, onClose, onSaved }) {
         <Field label="Description" className="span-2"><Textarea value={form.description} onChange={set('description')} /></Field>
         <div className="form-section-title span-2">Contact</div>
         <Field label="Contact person"><Input value={form.contactPersonName} onChange={set('contactPersonName')} /></Field>
-        <Field label="Phone"><Input value={form.contactPhone} onChange={set('contactPhone')} /></Field>
+        <Field label="Phone" error={errors.contactPhone}><PhoneInput value={form.contactPhone} onChange={set('contactPhone')} /></Field>
         <Field label="Email" error={errors.contactEmail}><Input value={form.contactEmail} onChange={set('contactEmail')} /></Field>
         <Field label="Website" optional error={errors.websiteUrl}><Input value={form.websiteUrl} onChange={set('websiteUrl')} placeholder="https://" /></Field>
         <Field label="Instagram" optional error={errors.instagramUrl}><Input value={form.instagramUrl} onChange={set('instagramUrl')} placeholder="https://" /></Field>

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { HeartPulse, Save, User, Waves } from 'lucide-react'
-import { AppLayout, AsyncBlock, Field, ImageUpload, Input, ProgressBar, Select, Textarea, useToast } from '../../components/ui'
+import { AppLayout, AsyncBlock, Field, ImageUpload, Input, PhoneInput, ProgressBar, Select, Textarea, useToast } from '../../components/ui'
 import useAsync from '../../hooks/useAsync'
 import { getMyProfile, updateMyProfile } from '../../api/surferApi'
 import { listLocations } from '../../api/locationsApi'
 import { useAuth } from '../../context/AuthContext'
 import { errorMessage } from '../../utils/format'
+import { PHONE_PLACEHOLDER, phoneError } from '../../utils/phone'
 import { BOARD_TYPES, COUNTRIES, LESSON_TYPE_OPTIONS, RELATIONSHIPS, SKILL_OPTIONS, SURF_EXPERIENCE } from '../../constants'
 
 const toForm = (p) => ({
@@ -16,7 +17,6 @@ const toForm = (p) => ({
   emergencyContactNumber: p.emergencyContactNumber ?? '', emergencyContactRelationship: p.emergencyContactRelationship ?? '',
 })
 
-const PHONE_RE = /^[+\d][\d\s-]{6,}$/
 
 function SectionCard({ number, icon: Icon, title, subtitle, onSave, busy, children }) {
   return (
@@ -51,22 +51,24 @@ function SurferProfile() {
     const errs = {}
     if (section === 'account') {
       if (!/^[a-zA-Z\s]{2,}\s+[a-zA-Z\s]{2,}$/.test(form.fullName.trim())) errs.fullName = 'Enter your first and last name (letters only)'
-      if (form.phone && !PHONE_RE.test(form.phone)) errs.phone = 'Enter a valid phone number, e.g. +94 77 123 4567'
     }
     if (section === 'surfing') {
       if (form.budgetMin !== '' && Number(form.budgetMin) < 0) errs.budgetMin = 'Must be positive'
       if (form.budgetMin !== '' && form.budgetMax !== '' && Number(form.budgetMin) > Number(form.budgetMax)) errs.budgetMax = 'Max must be higher than min'
     }
     if (section === 'emergency') {
-      if (form.emergencyContactNumber && !PHONE_RE.test(form.emergencyContactNumber)) errs.emergencyContactNumber = 'Enter a valid phone number'
       if (form.emergencyContactNumber && !form.emergencyContactName) errs.emergencyContactName = 'Add the contact name too'
     }
+    // Every section saves the whole profile, so both numbers are checked on each save.
+    if (phoneError(form.phone)) errs.phone = phoneError(form.phone)
+    if (phoneError(form.emergencyContactNumber)) errs.emergencyContactNumber = phoneError(form.emergencyContactNumber)
     return errs
   }
 
   const save = async (section) => {
     const errs = validate(section)
     setErrors(errs)
+    if (errs.phone || errs.emergencyContactNumber) toast.error(errs.phone || errs.emergencyContactNumber)
     if (Object.keys(errs).length) return
     setBusy(section)
     const num = (v) => (v === '' ? null : Number(v))
@@ -100,7 +102,7 @@ function SurferProfile() {
                 <Field label="Profile picture" className="span-2"><ImageUpload value={form.profilePictureUrl} onChange={set('profilePictureUrl')} category="avatars" shape="circle" height={110} /></Field>
                 <Field label="Full name" error={errors.fullName}><Input value={form.fullName} onChange={set('fullName')} /></Field>
                 <Field label="Email address" hint="Contact support to change your login email."><Input value={form.email} disabled /></Field>
-                <Field label="Phone number" error={errors.phone}><Input value={form.phone} onChange={set('phone')} placeholder="+94 77 123 4567" /></Field>
+                <Field label="Phone number" error={errors.phone}><PhoneInput value={form.phone} onChange={set('phone')} placeholder={PHONE_PLACEHOLDER} /></Field>
                 <Field label="Country">
                   <Input value={form.country} onChange={set('country')} list="country-list" placeholder="Start typing…" />
                   <datalist id="country-list">{COUNTRIES.map((c) => <option key={c} value={c} />)}</datalist>
@@ -123,7 +125,7 @@ function SurferProfile() {
             <SectionCard number="03" icon={HeartPulse} title="Emergency Contact" subtitle="Optional – shared only with schools you book" onSave={() => save('emergency')} busy={busy === 'emergency'}>
               <div className="form-grid">
                 <Field label="Contact name" optional error={errors.emergencyContactName}><Input value={form.emergencyContactName} onChange={set('emergencyContactName')} /></Field>
-                <Field label="Contact number" optional error={errors.emergencyContactNumber}><Input value={form.emergencyContactNumber} onChange={set('emergencyContactNumber')} /></Field>
+                <Field label="Contact number" optional error={errors.emergencyContactNumber}><PhoneInput value={form.emergencyContactNumber} onChange={set('emergencyContactNumber')} /></Field>
                 <Field label="Relationship" optional><Select value={form.emergencyContactRelationship} onChange={set('emergencyContactRelationship')} options={RELATIONSHIPS} placeholder="Select" /></Field>
               </div>
             </SectionCard>
