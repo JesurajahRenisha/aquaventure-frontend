@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
 import { BookOpen, CalendarCheck, Clock, Globe, GraduationCap, AtSign, ThumbsUp, Mail, MapPin, Phone, Save, Star } from 'lucide-react'
 import {
-  AppLayout, AsyncBlock, ChipSelect, Field, Img, ImageUpload, Input, SectionHeader, Select, StatusBadge, Textarea, useToast,
+  AppLayout, AsyncBlock, ChipSelect, Field, Img, ImageUpload, Input, PhoneInput, SectionHeader, Select, StatusBadge, Textarea, useToast,
 } from '../../components/ui'
 import useAsync from '../../hooks/useAsync'
 import { getMySchool, updateMySchool } from '../../api/schoolAdminApi'
 import { listLocations } from '../../api/locationsApi'
 import { useAuth } from '../../context/AuthContext'
 import { errorMessage, fieldErrors, formatDate, formatTime, label } from '../../utils/format'
+import { phoneError } from '../../utils/phone'
 import { SCHOOL_CATEGORY_OPTIONS } from '../../constants'
 import SchoolNotice from './SchoolNotice'
 
@@ -41,6 +42,7 @@ function SchoolProfile() {
   const save = async () => {
     const errs = {}
     if (!form.name.trim()) errs.name = 'School name is required'
+    if (phoneError(form.contactPhone)) errs.contactPhone = phoneError(form.contactPhone)
     if (form.contactEmail && !/^\S+@\S+\.\S+$/.test(form.contactEmail)) errs.contactEmail = 'Enter a valid email'
     for (const k of ['instagramUrl', 'facebookUrl', 'websiteUrl']) {
       if (form[k] && !URL_RE.test(form[k])) errs[k] = 'Start the link with https://'
@@ -113,7 +115,7 @@ function SchoolProfile() {
                   <SectionHeader title="Contact" />
                   <div className="form-grid">
                     <Field label="Contact person name" className="span-2"><Input value={form.contactPersonName} onChange={set('contactPersonName')} placeholder="Who surfers should ask for" /></Field>
-                    <Field label={<span className="row" style={{ gap: 4 }}><Phone size={13} /> Phone</span>}><Input value={form.contactPhone} onChange={set('contactPhone')} /></Field>
+                    <Field label={<span className="row" style={{ gap: 4 }}><Phone size={13} /> Phone</span>} error={errors.contactPhone}><PhoneInput value={form.contactPhone} onChange={set('contactPhone')} /></Field>
                     <Field label={<span className="row" style={{ gap: 4 }}><Mail size={13} /> Email</span>} error={errors.contactEmail}><Input value={form.contactEmail} onChange={set('contactEmail')} /></Field>
                   </div>
                 </div>

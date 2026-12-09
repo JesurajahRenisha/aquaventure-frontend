@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { listLocations } from '../../api/locationsApi'
+import { phoneError, phoneInputProps, withPhoneSanitizer } from '../../utils/phone'
 import '../../layouts/AuthLayout.css'
 import logoWide from '../../assets/brand/logo-wide.png'
 
@@ -76,6 +77,14 @@ function RegisterPage() {
     const form = role === 'SURFER' ? surferForm : schoolForm
     if (form.password !== form.confirmPassword) {
       setStatus({ message: 'Passwords do not match.', isError: true })
+      return
+    }
+
+    const phoneField = role === 'SURFER' ? 'phone' : 'contactPhone'
+    const phoneMessage = phoneError(form[phoneField])
+    if (phoneMessage) {
+      setErrors({ [phoneField]: phoneMessage })
+      setStatus({ message: 'Please correct the errors below.', isError: true })
       return
     }
 
@@ -207,7 +216,8 @@ function RegisterPage() {
                 </div>
                 <div className="auth-field">
                   <label htmlFor="phone">Phone (optional)</label>
-                  <input id="phone" name="phone" value={surferForm.phone} onChange={handleSurferChange} />
+                  <input id="phone" name="phone" value={surferForm.phone} onChange={withPhoneSanitizer(handleSurferChange)} {...phoneInputProps} />
+                  {errors.phone && <span className="field-error">{errors.phone}</span>}
                 </div>
                 <div className="auth-field">
                   <label htmlFor="nationality">Nationality (optional)</label>
@@ -283,7 +293,8 @@ function RegisterPage() {
                 </div>
                 <div className="auth-field">
                   <label htmlFor="contactPhone">Contact Phone (optional)</label>
-                  <input id="contactPhone" name="contactPhone" value={schoolForm.contactPhone} onChange={handleSchoolChange} />
+                  <input id="contactPhone" name="contactPhone" value={schoolForm.contactPhone} onChange={withPhoneSanitizer(handleSchoolChange)} {...phoneInputProps} />
+                  {errors.contactPhone && <span className="field-error">{errors.contactPhone}</span>}
                 </div>
                 <div className="auth-field">
                   <label htmlFor="contactEmail">Contact Email (optional)</label>

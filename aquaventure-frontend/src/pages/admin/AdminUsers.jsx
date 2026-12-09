@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Ban, CheckCircle2, Download, Eye, KeyRound, Pause, Pencil, Plus, ShieldCheck, Trash2, UserRound, Users, Waves, GraduationCap } from 'lucide-react'
 import {
-  ActionMenu, AppLayout, AsyncBlock, Avatar, ConfirmDialog, DataTable, Drawer, EmptyState, Field, FilterBar, Input, Modal, Pagination,
+  ActionMenu, AppLayout, AsyncBlock, Avatar, ConfirmDialog, DataTable, Drawer, EmptyState, Field, FilterBar, Input, Modal, Pagination, PhoneInput,
   SearchInput, Select, StatCard, StatusBadge, StatusTabs, useToast,
 } from '../../components/ui'
 import useAsync from '../../hooks/useAsync'
@@ -11,6 +11,7 @@ import {
 } from '../../api/adminApi'
 import { useAuth } from '../../context/AuthContext'
 import { errorMessage, fieldErrors, formatDate, formatDateTime, label } from '../../utils/format'
+import { phoneError } from '../../utils/phone'
 import { COUNTRIES } from '../../constants'
 
 const ROLE_TONE = { SURFER: 'blue', SCHOOL_ADMIN: 'cyan', COMMUNITY_ADMIN: 'purple', PLATFORM_ADMIN: 'purple' }
@@ -34,6 +35,7 @@ function UserForm({ open, user, onClose, onSaved }) {
     if (!/^[a-zA-Z\s]{2,50}$/.test(form.firstname)) errs.firstname = 'Letters only, 2–50 characters'
     if (!/^[a-zA-Z\s]{2,50}$/.test(form.lastname)) errs.lastname = 'Letters only, 2–50 characters'
     if (!/^\S+@\S+\.\S+$/.test(form.email)) errs.email = 'Enter a valid email'
+    if (phoneError(form.phone)) errs.phone = phoneError(form.phone)
     if (!user && form.password.length < 8) errs.password = 'At least 8 characters'
     setErrors(errs)
     if (Object.keys(errs).length) return
@@ -60,7 +62,7 @@ function UserForm({ open, user, onClose, onSaved }) {
         <Field label="First name" error={errors.firstname}><Input value={form.firstname} onChange={set('firstname')} /></Field>
         <Field label="Last name" error={errors.lastname}><Input value={form.lastname} onChange={set('lastname')} /></Field>
         <Field label="Email" error={errors.email} className="span-2"><Input type="email" value={form.email} onChange={set('email')} /></Field>
-        <Field label="Phone"><Input value={form.phone} onChange={set('phone')} /></Field>
+        <Field label="Phone" error={errors.phone}><PhoneInput value={form.phone} onChange={set('phone')} /></Field>
         <Field label="Country"><Select value={form.country} onChange={set('country')} options={COUNTRIES} placeholder="—" /></Field>
         <Field label="Role"><Select value={form.role} onChange={set('role')} options={ROLES.map((r) => ({ value: r, label: label(r) }))} /></Field>
         <Field label="Status"><Select value={form.status} onChange={set('status')} options={['ACTIVE', 'SUSPENDED', 'BLOCKED'].map((s) => ({ value: s, label: label(s) }))} /></Field>

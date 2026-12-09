@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { ImagePlus, Loader2, X } from 'lucide-react'
 import { uploadImage } from '../../api/uploadApi'
 import { errorMessage, imageUrl } from '../../utils/format'
+import { phoneInputProps, withPhoneSanitizer } from '../../utils/phone'
 
 export function Field({ label, optional, error, hint, className = '', children }) {
   return (
@@ -14,6 +15,8 @@ export function Field({ label, optional, error, hint, className = '', children }
 }
 
 export const Input = (props) => <input className="input" {...props} />
+/** Contact-number input: digits only, at most 10. Looks exactly like Input. */
+export const PhoneInput = ({ onChange, ...props }) => <Input {...phoneInputProps} {...props} onChange={withPhoneSanitizer(onChange)} />
 export const Textarea = (props) => <textarea className="textarea" {...props} />
 
 /** options: [{ value, label }] or strings */

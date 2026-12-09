@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Mail, Save, UserRound } from 'lucide-react'
-import { AppLayout, AsyncBlock, Field, ImageUpload, Input, SectionHeader, useToast } from '../../components/ui'
+import { AppLayout, AsyncBlock, Field, ImageUpload, Input, PhoneInput, SectionHeader, useToast } from '../../components/ui'
+import { PHONE_PLACEHOLDER, phoneError } from '../../utils/phone'
 import useAsync from '../../hooks/useAsync'
 import { getAccount, updateAccount } from '../../api/accountApi'
 import { useAuth } from '../../context/AuthContext'
@@ -23,7 +24,7 @@ function SchoolAccount() {
     const errs = {}
     if (!/^[a-zA-Z\s]{2,50}$/.test(form.firstname)) errs.firstname = 'Letters only, 2–50 characters'
     if (!/^[a-zA-Z\s]{2,50}$/.test(form.lastname)) errs.lastname = 'Letters only, 2–50 characters'
-    if (form.phone && !/^[+\d][\d\s-]{6,}$/.test(form.phone)) errs.phone = 'Enter a valid phone number'
+    if (phoneError(form.phone)) errs.phone = phoneError(form.phone)
     setErrors(errs)
     if (Object.keys(errs).length) return
     setBusy(true)
@@ -51,7 +52,7 @@ function SchoolAccount() {
                 <Field label="First name" error={errors.firstname}><Input value={form.firstname} onChange={set('firstname')} /></Field>
                 <Field label="Last name" error={errors.lastname}><Input value={form.lastname} onChange={set('lastname')} /></Field>
                 <Field label="Email address" hint="Your login email. Contact support to change it."><Input value={data.email} disabled /></Field>
-                <Field label="Phone number" error={errors.phone}><Input value={form.phone} onChange={set('phone')} placeholder="+94 77 123 4567" /></Field>
+                <Field label="Phone number" error={errors.phone}><PhoneInput value={form.phone} onChange={set('phone')} placeholder={PHONE_PLACEHOLDER} /></Field>
                 <Field label="Country">
                   <Input value={form.country} onChange={set('country')} list="acct-countries" />
                   <datalist id="acct-countries">{COUNTRIES.map((c) => <option key={c} value={c} />)}</datalist>
